@@ -5,11 +5,13 @@
 import { useEffect, useState } from 'react';
 
 import { loadTranscript } from '@/bridge/playback';
+import { usePlaybackMedia } from '@/features/playback/providers/playback-media-context';
 import { splitLongSegments } from '@/features/playback/utils/transcript-segments';
 import { t } from '@/i18n';
 import type { Segment, Transcript } from '@/types/Transcript';
 
 export function usePlaybackTranscript(fileHash: string) {
+  const media = usePlaybackMedia();
   const [segments, setSegments] = useState<Segment[]>([]);
   const [transcriptSource, setTranscriptSource] = useState('generated');
   const [isReady, setIsReady] = useState(false);
@@ -18,7 +20,7 @@ export function usePlaybackTranscript(fileHash: string) {
   useEffect(() => {
     let cancelled = false;
 
-    void loadTranscript(fileHash)
+    void (media !== null ? Promise.resolve(media.transcript) : loadTranscript(fileHash))
       .then((transcript: Transcript) => {
         if (!cancelled) {
           setSegments(splitLongSegments(transcript.segments));
@@ -40,7 +42,7 @@ export function usePlaybackTranscript(fileHash: string) {
     return () => {
       cancelled = true;
     };
-  }, [fileHash]);
+  }, [fileHash, media]);
 
   return { segments, transcriptSource, isReady, error };
 }

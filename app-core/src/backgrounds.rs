@@ -47,6 +47,7 @@ pub enum BackgroundSelection {
     BuiltInShader { id: String },
     Pixabay,
     Custom { id: String },
+    Disabled,
 }
 
 fn backgrounds_dir() -> PathBuf {

@@ -115,7 +115,13 @@ function MicSetting({
             aria-label={t('settings.microphone.label')}
             className={HUD_SELECT_CLASS}
           >
-            <SelectValue placeholder={t('settings.microphone.default')} />
+            <SelectValue
+              placeholder={t(
+                devices.length === 0
+                  ? 'settings.microphone.noneConnected'
+                  : 'settings.microphone.default',
+              )}
+            />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={OFF_MIC}>{t('common.states.off')}</SelectItem>
@@ -258,7 +264,7 @@ function FlavorSetting({
   );
 }
 
-function SettingsInfo({
+const SettingsInfo = memo(function SettingsInfo({
   devices,
   selectedMicId,
   micUserEnabled,
@@ -283,14 +289,19 @@ function SettingsInfo({
   showShortcuts: boolean;
   expanded: boolean;
 }) {
+  useTranslation();
   const { handleToggleMic, handleToggleMicMonitor, selectMic } = usePlaybackMicActions();
+  const { micMonitorAvailable } = usePlaybackMicState();
   const { selectFlavor, selectTheme } = usePlaybackThemeActions();
+  const selectedDevice = devices.find(
+    (device) =>
+      selectedMicId === null || device.deviceId === selectedMicId || device.name === selectedMicId,
+  );
+  const selected =
+    micUserEnabled && selectedDevice !== undefined ? selectedDevice.deviceId : OFF_MIC;
 
   const changeMic = (value: string) => {
     if (value !== OFF_MIC) {
-      if (!micUserEnabled) {
-        handleToggleMic();
-      }
       selectMic(value);
       return;
     }
@@ -304,34 +315,38 @@ function SettingsInfo({
       {!multiplayer && (
         <MicSetting
           devices={devices}
-          selected={micUserEnabled ? (selectedMicId ?? undefined) : OFF_MIC}
-          summary={micUserEnabled ? micName : t('common.states.off')}
+          selected={selected}
+          summary={selected === OFF_MIC ? t('common.states.off') : micName}
           expanded={expanded}
           onSelect={changeMic}
           shortcut={showShortcuts ? <ShortcutKeys keys={['M', 'N']} /> : undefined}
         />
       )}
 
-      <MonitorSetting
-        enabled={micMonitorUserEnabled}
-        expanded={expanded}
-        onToggle={handleToggleMicMonitor}
-        shortcut={showShortcuts ? <ShortcutKeys keys={['R']} /> : undefined}
-      />
+      {micMonitorAvailable && (
+        <MonitorSetting
+          enabled={micMonitorUserEnabled}
+          expanded={expanded}
+          onToggle={handleToggleMicMonitor}
+          shortcut={showShortcuts ? <ShortcutKeys keys={['R']} /> : undefined}
+        />
+      )}
 
-      <ThemeSetting
-        themes={themes}
-        theme={theme}
-        videoFlavor={videoFlavor}
-        expanded={expanded}
-        onSelect={selectTheme}
-        onSelectFlavor={selectFlavor}
-        shortcut={showShortcuts ? <ShortcutKeys keys={['T']} /> : undefined}
-        showShortcuts={showShortcuts}
-      />
+      {themes.length > 1 && (
+        <ThemeSetting
+          themes={themes}
+          theme={theme}
+          videoFlavor={videoFlavor}
+          expanded={expanded}
+          onSelect={selectTheme}
+          onSelectFlavor={selectFlavor}
+          shortcut={showShortcuts ? <ShortcutKeys keys={['T']} /> : undefined}
+          showShortcuts={showShortcuts}
+        />
+      )}
     </>
   );
-}
+});
 
 const SETTINGS_VIEWS = ['collapsed', 'expanded', 'hidden'] as const;
 type SettingsView = (typeof SETTINGS_VIEWS)[number];
@@ -547,6 +562,7 @@ type PlaybackHudProps = {
   config: AppConfig | null;
   position?: PlaybackHudPosition;
   windowControls?: boolean;
+  navigation?: ReactNode;
 };
 
 function PlaybackHudImpl({
@@ -555,6 +571,7 @@ function PlaybackHudImpl({
   config,
   position = 'top',
   windowControls = false,
+  navigation,
 }: PlaybackHudProps) {
   useTranslation();
   const { duration, guideAvailable, paused } = usePlaybackTransportState();
@@ -631,6 +648,7 @@ function PlaybackHudImpl({
         className={`pointer-events-auto absolute inset-x-0 z-20 flex justify-between gap-3 px-3 md:px-4 ${hudPosition}`}
       >
         <div className="flex w-[70vw] min-w-0 max-w-80 flex-col sm:max-w-[48%] lg:max-w-96">
+          {navigation}
           <h1 className="line-clamp-2 [overflow-wrap:anywhere] text-base leading-tight text-white md:text-[1.375rem]">
             {title}
           </h1>

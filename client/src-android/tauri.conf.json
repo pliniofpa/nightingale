@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Nightingale Player",
+  "version": "1.5.0",
+  "identifier": "com.rzru.nightingale.player",
+  "build": {
+    "beforeDevCommand": "pnpm dev:android",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build:android",
+    "frontendDist": "../dist-android"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Nightingale Player",
+        "width": 480,
+        "height": 800
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: ipc: http://ipc.localhost prepared: http://prepared.localhost; img-src 'self' https: blob: data: prepared: http://prepared.localhost; media-src 'self' https: blob: prepared: http://prepared.localhost; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["../src-tauri/icons/32x32.png", "../src-tauri/icons/128x128.png"],
+    "android": {
+      "minSdkVersion": 24
+    }
+  }
+}

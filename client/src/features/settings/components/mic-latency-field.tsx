@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { measureMicLatencySec } from '@/features/microphone/lib/latency-test';
+import { MAX_MIC_LATENCY_COMPENSATION_SEC } from '@/features/playback/lib/pitch/constants';
 import { t } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 import { Field } from '@/shared/components/ui/field';
 import { Label } from '@/shared/components/ui/label';
 import { Slider } from '@/shared/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip';
+import { cn } from '@/shared/utils/cn';
 
 import { Hint } from './settings-controls';
 
@@ -64,11 +66,11 @@ export function MicLatencyField({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Slider
           min={0}
-          max={500}
-          step={5}
+          max={MAX_MIC_LATENCY_COMPENSATION_SEC * 1000}
+          step={25}
           value={[latencyMs]}
           onValueChange={([ms]) => onLatencyChange(ms / 1000)}
-          className={sliderClassName}
+          className={cn('min-h-11', sliderClassName)}
         />
         <Tooltip>
           <TooltipTrigger asChild>

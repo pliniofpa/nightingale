@@ -6,6 +6,7 @@ import { Field, FieldDescription } from '@/shared/components/ui/field';
 import { Label } from '@/shared/components/ui/label';
 import { useConfig } from '@/shared/config/use-config';
 import { useConfigMutation } from '@/shared/config/use-config-mutation';
+import { usePlaybackCapabilities } from '@/shared/hooks/use-playback-capabilities';
 
 import { backgroundOptions, initialBackgroundSelection } from '../lib/background-options';
 import { BackgroundManagerDialog } from './background-manager-dialog';
@@ -20,6 +21,7 @@ export function BackgroundSettings({
   manageClassName?: string;
   onDialogOpenChange?: (open: boolean) => void;
 }) {
+  const { backgroundSelection } = usePlaybackCapabilities();
   const { data: config } = useConfig();
   const { mutate } = useConfigMutation();
   const [open, setOpen] = useState(false);
@@ -30,6 +32,10 @@ export function BackgroundSettings({
     setOpen(next);
     onDialogOpenChange?.(next);
   };
+
+  if (!backgroundSelection) {
+    return null;
+  }
 
   return (
     <>

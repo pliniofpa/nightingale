@@ -1,12 +1,12 @@
 import { Music2Icon, Volume2Icon, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 
 import { usePlaybackConfigPersist } from '@/features/playback/hooks/use-playback-config-persist';
 import {
   usePlaybackTransportActions,
   usePlaybackTransportState,
 } from '@/features/playback/providers';
-import { t } from '@/i18n';
+import { t, useTranslation } from '@/i18n';
 import type { AppConfig } from '@/types/AppConfig';
 
 import { HudSetting, HudSettingValue, ShortcutKeys } from './playback-hud-setting';
@@ -59,7 +59,7 @@ function VolumeSlider({
   );
 }
 
-export function PlaybackVolumeControl({
+export const PlaybackVolumeControl = memo(function PlaybackVolumeControl({
   config,
   showShortcuts,
   expanded,
@@ -68,6 +68,7 @@ export function PlaybackVolumeControl({
   showShortcuts: boolean;
   expanded: boolean;
 }) {
+  useTranslation();
   const { masterVolume, guideVolume, guideAvailable } = usePlaybackTransportState();
   const { setMasterVolume, setGuideVolume } = usePlaybackTransportActions();
   const persistConfig = usePlaybackConfigPersist(config);
@@ -81,9 +82,7 @@ export function PlaybackVolumeControl({
         expanded={expanded}
         volume={masterVolume}
         onVolumeChange={setMasterVolume}
-        onVolumeCommit={(volume) =>
-          persistConfig({ master_volume: volume, guide_volume: guideVolume })
-        }
+        onVolumeCommit={(volume) => persistConfig({ master_volume: volume })}
       />
       {guideAvailable && (
         <VolumeSlider
@@ -93,11 +92,9 @@ export function PlaybackVolumeControl({
           expanded={expanded}
           volume={guideVolume}
           onVolumeChange={setGuideVolume}
-          onVolumeCommit={(volume) =>
-            persistConfig({ guide_volume: volume, master_volume: masterVolume })
-          }
+          onVolumeCommit={(volume) => persistConfig({ guide_volume: volume })}
         />
       )}
     </>
   );
-}
+});

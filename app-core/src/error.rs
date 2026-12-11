@@ -101,12 +101,14 @@ impl From<serde_json::Error> for NightingaleError {
     }
 }
 
+#[cfg(feature = "full")]
 impl From<diesel::result::Error> for NightingaleError {
     fn from(e: diesel::result::Error) -> Self {
         Self::Database(Box::new(e))
     }
 }
 
+#[cfg(feature = "full")]
 impl From<diesel::ConnectionError> for NightingaleError {
     fn from(e: diesel::ConnectionError) -> Self {
         Self::Database(Box::new(e))

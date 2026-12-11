@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { PlaybackQueueEntry } from '@/bridge/playback-queue';
+import { nextSongSort } from '@/features/library/lib/song-sort';
 import { useAnalysisQueue, useSongs } from '@/features/library/queries/use-songs';
 import { useLibraryFilter } from '@/features/menu/hooks/use-library-filter';
 import { useSearch } from '@/features/menu/hooks/use-search';
@@ -31,21 +32,6 @@ const hasFilters = (values: readonly unknown[]): boolean =>
 
 const songListSort = (config: AppConfig | undefined): readonly SongSort[] =>
   config?.song_list_sort ?? [];
-
-const nextSongSort = (sorts: readonly SongSort[], column: SongSortColumn): SongSort[] | null => {
-  const sortIndex = sorts.findIndex((sort) => sort.column === column);
-  if (sortIndex === -1) {
-    return [...sorts, { column, direction: 'ascending' }];
-  }
-  if (sorts[sortIndex].direction === 'ascending') {
-    return sorts.map((sort, index) =>
-      index === sortIndex ? { ...sort, direction: 'descending' } : sort,
-    );
-  }
-
-  const nextSorts = sorts.filter((_, index) => index !== sortIndex);
-  return nextSorts.length === 0 ? null : nextSorts;
-};
 
 type SongSidePanelProps = {
   queueOpen: boolean;

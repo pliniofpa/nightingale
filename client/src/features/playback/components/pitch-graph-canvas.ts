@@ -139,8 +139,12 @@ function setupCanvas(
 ): void {
   const dpr = window.devicePixelRatio || 1;
 
-  canvas.width = Math.floor(layout.width * dpr);
-  canvas.height = Math.floor(layout.height * dpr);
+  const width = Math.floor(layout.width * dpr);
+  const height = Math.floor(layout.height * dpr);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
   canvas.style.width = `${layout.width}px`;
   canvas.style.height = `${layout.height}px`;
 

@@ -1,57 +1,100 @@
+pub mod prepared;
+#[cfg(any(feature = "full", feature = "remote-link"))]
+pub mod remote_link;
+mod search;
+pub mod song_queue;
+mod song_sort;
+mod usdx_format;
+
+pub use song_sort::{SongSort, SongSortColumn, SortDirection};
+
+pub use error::NightingaleError;
+pub use usdx_format::{PreparedUsdx, parse_prepared_usdx};
+
+#[cfg(feature = "full")]
 mod analyzer;
+#[cfg(feature = "full")]
 mod backgrounds;
+#[cfg(feature = "full")]
 mod cache;
+#[cfg(feature = "full")]
 mod config;
 mod error;
+#[cfg(feature = "full")]
 mod library_db;
+#[cfg(feature = "full")]
 mod library_menu;
+#[cfg(feature = "full")]
 mod library_model;
+#[cfg(feature = "full")]
 mod lrc;
+#[cfg(feature = "full")]
 mod lyrics;
+#[cfg(feature = "full")]
 pub mod media_server;
 pub mod nge_format;
+#[cfg(feature = "full")]
 mod playback;
+#[cfg(feature = "full")]
 mod playback_queue;
+#[cfg(feature = "full")]
 mod playback_session;
+#[cfg(feature = "full")]
 mod profile;
+#[cfg(feature = "full")]
 mod remote_control;
+#[cfg(feature = "full")]
 mod scanner;
+#[cfg(feature = "full")]
 mod secret;
+#[cfg(feature = "full")]
 mod song;
+#[cfg(feature = "full")]
 mod song_export;
+#[cfg(feature = "full")]
 mod source;
+#[cfg(feature = "full")]
 mod usdx;
+#[cfg(feature = "full")]
 mod vendor;
+#[cfg(feature = "full")]
 mod vendor_scripts;
 
+#[cfg(feature = "full")]
 pub use analyzer::{
     AnalysisQueue, cancel_analysis, delete_cache, enqueue, realign, reanalyze_force_transcribe,
     reanalyze_full, reanalyze_transcript, refresh_metadata, shutdown_server,
 };
+#[cfg(feature = "full")]
 pub use backgrounds::{
     BackgroundSelection, CustomBackground, CustomBackgroundKind, CustomBackgroundSource,
     MAX_BACKGROUND_UPLOAD_BYTES, add_custom_background_url, custom_background_kind_for_name,
     custom_background_max_bytes, import_custom_background_file, load_custom_background_shader,
     remove_custom_background, resolve_custom_background_path,
 };
+#[cfg(feature = "full")]
 pub use cache::{
     CacheDir, CachePaths, CacheStats, cache_roots, change_app_data_path, clear_models,
     clear_videos, default_nightingale_dir, nightingale_dir, normalized_target_path, same_path,
     set_default_data_path,
 };
+#[cfg(feature = "full")]
 pub use config::{AppConfig, LibrarySource, LibrarySourceEntry, WindowState};
+#[cfg(feature = "full")]
 pub use library_db::{init_library, library_db_path};
+#[cfg(feature = "full")]
 pub use library_menu::{LibraryMenuItem, LibraryMenuItems, load_library_menu_items};
-pub use library_model::{
-    LibraryMenuFilters, LoadSongsParams, SongSort, SongSortColumn, SongTarget, SongsMeta,
-    SongsStore, SortDirection,
-};
+#[cfg(feature = "full")]
+pub use library_model::{LibraryMenuFilters, LoadSongsParams, SongTarget, SongsMeta, SongsStore};
+#[cfg(feature = "full")]
 pub use lyrics::{
     LineWindow, LrclibCandidate, LyricsFile, SidecarLrc, SidecarLrcKind, align_lrc_lyrics,
     apply_timed_lyrics, load_lyrics_file, load_sidecar_lrc, provide_lrc, save_lyrics_and_realign,
     search_lrclib_for_hash,
 };
+#[cfg(feature = "full")]
 pub use media_server::{MediaEndpoint, local_media_roots};
+#[cfg(feature = "full")]
 pub use playback::{
     AudioPaths, PixabayVideoDownloaded, ShiftDone, ShiftResult, StemsReady,
     download_pixabay_videos, ensure_mp3_stems, ensure_mp3_stems_ready_payload,
@@ -59,13 +102,23 @@ pub use playback::{
     prefetch_one_per_flavor, shift_key, shift_key_done_payload, shift_tempo,
     shift_tempo_done_payload,
 };
+#[cfg(feature = "full")]
 pub use playback_queue::{PlaybackQueue, PlaybackQueueEntry};
+#[cfg(feature = "full")]
 pub use playback_session::{PlaybackPlayer, PlaybackSession, PlaybackSessionStore};
+#[cfg(feature = "full")]
 pub use profile::ProfileStore;
-pub use remote_control::{REMOTE_PORT, RemoteControl, RemoteInfo, lan_base, lan_ip};
+#[cfg(feature = "full")]
+pub use remote_control::{REMOTE_PORT, RemoteControl, RemoteInfo, lan_base};
+#[cfg(feature = "full")]
+pub use remote_link::lan_ip;
+#[cfg(feature = "full")]
 pub use scanner::{CacheReconcileSummary, reconcile_cache, start_scan};
+#[cfg(feature = "full")]
 pub use song::{Song, SongOrigin};
+#[cfg(feature = "full")]
 pub use song_export::{export_song_nge, exports_dir};
+#[cfg(feature = "full")]
 pub use source::{
     JellyfinAuth, JellyfinSource, MediaSource, NavidromeAuth, NavidromeSource, PlexAuth,
     PlexSource, SourceKind, active_source,
@@ -83,6 +136,7 @@ pub use source::{
         ping_current as plex_ping_current, poll_pin as plex_poll_pin,
     },
 };
+#[cfg(feature = "full")]
 pub use vendor::{
     SetupFolders, SetupProgress, SetupStep, clear_vendor_dir, is_ready, mark_ready,
     refresh_analyzer_scripts_if_ready, resolve_data_path_input, run_vendor_setup, step_create_venv,
@@ -90,6 +144,7 @@ pub use vendor::{
     step_install_python,
 };
 
+#[cfg(feature = "full")]
 fn sync_library_meta(config: &AppConfig) -> Result<(), String> {
     let label = config
         .library_sources
@@ -101,6 +156,7 @@ fn sync_library_meta(config: &AppConfig) -> Result<(), String> {
     library_db::update_library_meta(&label, count).map_err(|error| error.to_string())
 }
 
+#[cfg(feature = "full")]
 pub fn replace_library_sources(sources: Vec<LibrarySource>) -> Result<AppConfig, String> {
     library_db::bump_scan_generation();
     let mut config = AppConfig::load();
@@ -126,6 +182,7 @@ pub fn replace_library_sources(sources: Vec<LibrarySource>) -> Result<AppConfig,
     Ok(config)
 }
 
+#[cfg(feature = "full")]
 pub fn set_library_source(source: LibrarySource) -> Result<AppConfig, String> {
     let mut config = AppConfig::load();
     let previous = config
@@ -151,6 +208,7 @@ pub fn set_library_source(source: LibrarySource) -> Result<AppConfig, String> {
     Ok(config)
 }
 
+#[cfg(feature = "full")]
 pub fn remove_library_source(id: &str) -> Result<AppConfig, String> {
     library_db::bump_scan_generation();
     let mut config = AppConfig::load();
@@ -165,6 +223,7 @@ pub fn remove_library_source(id: &str) -> Result<AppConfig, String> {
     Ok(config)
 }
 
+#[cfg(feature = "full")]
 pub fn clear_library_sources() -> Result<AppConfig, String> {
     library_db::bump_scan_generation();
     let mut config = AppConfig::load();
@@ -179,6 +238,7 @@ pub fn clear_library_sources() -> Result<AppConfig, String> {
     Ok(config)
 }
 
+#[cfg(feature = "full")]
 pub fn startup() -> Result<(), String> {
     init_library().map_err(|e| e.to_string())?;
 

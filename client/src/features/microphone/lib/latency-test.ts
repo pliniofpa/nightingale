@@ -83,6 +83,8 @@ export async function measureMicLatencySec(
   adapter: MicrophoneAdapter = microphoneAdapter,
 ): Promise<number> {
   let stopListening = NOOP;
+  let captureFailure: Error | null = null;
+  let onCaptureError: ((error: Error) => void) | null = null;
   let beepWallStart = 0;
   let baselineSum = 0;
   let baselinePeak = 0;
@@ -91,7 +93,10 @@ export async function measureMicLatencySec(
   const context = await createUnlockedAudioContext();
 
   try {
-    await adapter.startCapture(CAPTURE_ID, deviceId, { emit_audio: false });
+    await adapter.startCapture(CAPTURE_ID, deviceId, { emit_audio: false }, (error) => {
+      captureFailure = error;
+      onCaptureError?.(error);
+    });
 
     return await new Promise<number>((resolve, reject) => {
       let done = false;
@@ -111,6 +116,15 @@ export async function measureMicLatencySec(
       const timer = window.setTimeout(() => {
         finish(() => reject(new Error(t('settings.microphone.latencyToneNotDetected'))));
       }, TEST_TIMEOUT_MS);
+
+      onCaptureError = (error) => {
+        window.clearTimeout(timer);
+        finish(() => reject(error));
+      };
+      if (captureFailure !== null) {
+        onCaptureError(captureFailure);
+        return;
+      }
 
       adapter
         .subscribe(CAPTURE_ID, (frame) => {

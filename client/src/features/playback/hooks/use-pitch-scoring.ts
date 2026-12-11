@@ -5,36 +5,38 @@ import {
   DEFAULT_MIC_LATENCY_COMPENSATION_SEC,
   MAX_MIC_LATENCY_COMPENSATION_SEC,
   MIN_MIC_LATENCY_COMPENSATION_SEC,
-  PITCH_WINDOW_SAMPLES,
 } from '@/features/playback/lib/pitch/constants';
-import { createPitchDetector, detectPitchFromSamples } from '@/features/playback/lib/pitch/detect';
 import type { PitchSeries, ReferencePitchTrack } from '@/features/playback/lib/pitch/state';
 import {
-  analyzeReferencePitches,
   PitchScoring,
   PitchStateBuffer,
   pitchSimilarity,
-  sampleVocalsWindow,
 } from '@/features/playback/lib/pitch/state';
 import { useLatestRef } from '@/shared/hooks/use-latest-ref';
 
 export type PitchScoringSource = {
   isReady: boolean;
+  tracking: boolean;
+  referenceTrack: ReferencePitchTrack | null;
   duration: number;
-  getReferenceBuffer: () => AudioBuffer | null;
   subscribe: (fn: TimeSubscriber) => () => void;
 };
 
 export function usePitchScoring(
-  { isReady, duration, getReferenceBuffer, subscribe }: PitchScoringSource,
+  { isReady, tracking, referenceTrack, duration, subscribe }: PitchScoringSource,
   micPitch: number | null,
   latencyCompensationSec = DEFAULT_MIC_LATENCY_COMPENSATION_SEC,
 ) {
-  const refDetector = useRef(createPitchDetector());
-  const scratchRef = useRef(new Float32Array(PITCH_WINDOW_SAMPLES));
-  const bufferRef = useRef(new PitchStateBuffer());
-  const scoringRef = useRef(new PitchScoring(1));
-  const referenceTrackRef = useRef<ReferencePitchTrack | null>(null);
+  const engineRef = useRef<{
+    buffer: PitchStateBuffer;
+    scoring: PitchScoring;
+  } | null>(null);
+  if (engineRef.current === null) {
+    engineRef.current = {
+      buffer: new PitchStateBuffer(),
+      scoring: new PitchScoring(1),
+    };
+  }
   const micPitchRef = useLatestRef(micPitch);
   const latencyRef = useLatestRef(
     Math.min(
@@ -55,50 +57,51 @@ export function usePitchScoring(
   const [score, setScore] = useState(0);
 
   useEffect(() => {
-    if (!isReady || duration <= 0) {
+    const engine = engineRef.current;
+    if (engine === null || !isReady || duration <= 0) {
       return;
     }
-    bufferRef.current.reset();
-
-    const reference = getReferenceBuffer();
-    const track = reference ? analyzeReferencePitches(reference) : null;
-    bufferRef.current.setOctaveAnchor(track?.octaveAnchorSemitone ?? null);
-    referenceTrackRef.current = track;
-    scoringRef.current = new PitchScoring(track?.singableTime ?? duration);
-
-    setSeries(bufferRef.current.snapshot());
+    engine.buffer.reset();
+    engine.scoring = new PitchScoring(duration);
+    setSeries(engine.buffer.snapshot());
     setScore(0);
-  }, [isReady, duration, getReferenceBuffer]);
+  }, [duration, isReady]);
 
   useEffect(() => {
-    if (!isReady) {
+    const engine = engineRef.current;
+    if (engine === null) {
+      return;
+    }
+    engine.buffer.setOctaveAnchor(referenceTrack?.octaveAnchorSemitone ?? null);
+    engine.scoring.totalSingable = Math.max(0.5, referenceTrack?.singableTime ?? duration);
+  }, [duration, referenceTrack]);
+
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (engine === null || !isReady || !tracking) {
       return undefined;
     }
 
     const run = (t: number) => {
-      const reference = getReferenceBuffer();
-      const track = referenceTrackRef.current;
+      const track = referenceTrack;
       const mp = micPitchRef.current;
       const referenceTime = Math.max(0, t - latencyRef.current);
-      const refHz =
-        reference && sampleVocalsWindow(reference, t, scratchRef.current, latencyRef.current)
-          ? detectPitchFromSamples(refDetector.current, scratchRef.current, reference.sampleRate)
-          : null;
+      const refHz = track?.pitches[Math.round(referenceTime / track.intervalSec)] ?? null;
       const sim = refHz !== null && mp !== null ? pitchSimilarity(refHz, mp) : 0;
 
-      bufferRef.current.tryPush(refHz, mp, sim, t);
-      scoringRef.current.accumulate(t, refHz, mp, sim);
+      engine.buffer.tryPush(refHz, mp, sim, t);
+      engine.scoring.accumulate(t, refHz, mp, sim);
 
-      const snapshot = bufferRef.current.snapshot();
+      const snapshot = engine.buffer.snapshot();
       snapshot.referenceTrack = track;
       snapshot.referenceTime = referenceTime;
       snapshot.currentTime = t;
       setSeries(snapshot);
-      setScore(scoringRef.current.score());
+      setScore(engine.scoring.score());
     };
 
     return subscribe(run);
-  }, [getReferenceBuffer, isReady, latencyRef, micPitchRef, subscribe]);
+  }, [isReady, latencyRef, micPitchRef, referenceTrack, subscribe, tracking]);
 
   return { series, score };
 }

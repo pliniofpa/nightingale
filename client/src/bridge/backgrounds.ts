@@ -5,7 +5,12 @@ import type { AppConfig } from '@/types/AppConfig';
 import type { CustomBackground } from '@/types/CustomBackground';
 
 import { playbackAdapter } from './playback';
-import { isTauri, invoke } from './runtime';
+import {
+  addPreparedBackground,
+  removePreparedBackground,
+  readPreparedBackground,
+} from './prepared-backgrounds';
+import { isPreparedPlayer, isTauri, invoke } from './runtime';
 import { appConfigSchema } from './schemas';
 
 const MAX_SHADER_BYTES = 256 * 1024;
@@ -15,7 +20,7 @@ const BACKGROUND_FILTER = {
   extensions: ['jpg', 'jpeg', 'png', 'webp', 'glsl', 'frag', 'fs', 'mp4', 'webm'],
 };
 
-export const usesNativeBackgroundPicker = isTauri;
+export const usesNativeBackgroundPicker = isTauri && !isPreparedPlayer;
 
 function fileName(path: string): string {
   return path.split(/[\\/]/).at(-1) ?? path;
@@ -41,6 +46,12 @@ export async function importCustomBackgroundFile(input: {
   file?: File;
   path?: string;
 }): Promise<AppConfig> {
+  if (isPreparedPlayer) {
+    if (input.file === undefined) {
+      throw new Error('Choose a background file');
+    }
+    return addPreparedBackground(input.name, input.file);
+  }
   if (isTauri) {
     if (input.path === undefined || input.path === '') {
       throw new Error('Choose a background file');
@@ -71,11 +82,17 @@ export async function addCustomBackgroundUrl(input: {
   name: string;
   url: string;
 }): Promise<AppConfig> {
+  if (isPreparedPlayer) {
+    return addPreparedBackground(input.name, input.url);
+  }
   const value = await invoke('add_custom_background_url', input);
   return appConfigSchema.parse(value);
 }
 
 export async function removeCustomBackground(id: string): Promise<AppConfig> {
+  if (isPreparedPlayer) {
+    return removePreparedBackground(id);
+  }
   const value = await invoke('remove_custom_background', { id });
   return appConfigSchema.parse(value);
 }
@@ -83,6 +100,9 @@ export async function removeCustomBackground(id: string): Promise<AppConfig> {
 export async function resolveCustomBackgroundUrl(background: CustomBackground): Promise<string> {
   if (background.source.kind === 'url') {
     return background.source.url;
+  }
+  if (isPreparedPlayer) {
+    return URL.createObjectURL(await readPreparedBackground(background.id));
   }
   const value = await invoke('resolve_custom_background_path', { id: background.id });
   const path = z.string().parse(value);
@@ -98,6 +118,9 @@ export async function loadCustomShaderSource(
     throw new Error('Custom background is not a shader');
   }
   if (background.source.kind === 'managed') {
+    if (isPreparedPlayer) {
+      return (await readPreparedBackground(background.id)).text();
+    }
     return z.string().parse(await invoke('load_custom_background_shader', { id: background.id }));
   }
 

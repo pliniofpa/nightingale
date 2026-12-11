@@ -10,6 +10,7 @@ import {
   type PitchGuideTrack,
 } from '@/features/playback/components/pitch-guide-canvas';
 import type { PitchSeries } from '@/features/playback/lib/pitch/state';
+import { usePlaybackMedia } from '@/features/playback/providers/playback-media-context';
 import { usePlaybackMicState } from '@/features/playback/providers/playback-mic-context';
 import { playerColorOption } from '@/shared/player-colors';
 
@@ -54,6 +55,24 @@ function useWindowSize(): { width: number; height: number } {
   return size;
 }
 
+function drawFrame(canvas: HTMLCanvasElement | null, frame: PitchGuideFrame | null, now: number) {
+  if (canvas === null || frame === null) {
+    return;
+  }
+  const elapsed = frame.isPlaying ? Math.max(0, (now - frame.capturedAt) / 1000) : 0;
+  renderPitchGuide({
+    canvas,
+    width: frame.width,
+    height: frame.height,
+    track: frame.track,
+    series: advanceSeries(frame.series, elapsed),
+    players: frame.players.map((player) => ({
+      series: advanceSeries(player.series, elapsed),
+      color: player.color,
+    })),
+  });
+}
+
 export function PitchGuideBackground({
   shaderIndex,
   isPlaying,
@@ -64,7 +83,7 @@ export function PitchGuideBackground({
   const lanesCanvasRef = useRef<HTMLCanvasElement>(null);
   const guideCanvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<PitchGuideFrame | null>(null);
-  const needsDrawRef = useRef(true);
+  const frameRate = usePlaybackMedia()?.shaderFrameRate ?? 60;
   const { width, height } = useWindowSize();
   const guideTrack = useMemo(
     () => buildPitchGuideTrack(series.referenceTrack),
@@ -100,38 +119,31 @@ export function PitchGuideBackground({
       isPlaying,
       capturedAt: performance.now(),
     };
-    needsDrawRef.current = true;
+    if (!isPlaying) {
+      drawFrame(guideCanvasRef.current, frameRef.current, performance.now());
+    }
   }, [guidePlayers, guideTrack, height, isPlaying, series, width]);
 
   useEffect(() => {
-    let animationFrame = 0;
-
-    const draw = (now: number) => {
-      const canvas = guideCanvasRef.current;
-      const frame = frameRef.current;
-
-      if (canvas && frame && (frame.isPlaying || needsDrawRef.current)) {
-        const elapsed = frame.isPlaying ? Math.max(0, (now - frame.capturedAt) / 1000) : 0;
-        renderPitchGuide({
-          canvas,
-          width: frame.width,
-          height: frame.height,
-          track: frame.track,
-          series: advanceSeries(frame.series, elapsed),
-          players: frame.players.map((player) => ({
-            series: advanceSeries(player.series, elapsed),
-            color: player.color,
-          })),
-        });
-        needsDrawRef.current = false;
+    if (!isPlaying) {
+      return undefined;
+    }
+    let timer: number | undefined;
+    const draw = () => drawFrame(guideCanvasRef.current, frameRef.current, performance.now());
+    const sync = () => {
+      window.clearInterval(timer);
+      if (!document.hidden) {
+        draw();
+        timer = window.setInterval(draw, 1000 / frameRate);
       }
-
-      animationFrame = requestAnimationFrame(draw);
     };
-
-    animationFrame = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(animationFrame);
-  }, []);
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [frameRate, isPlaying]);
 
   return (
     <div className="fixed inset-0">

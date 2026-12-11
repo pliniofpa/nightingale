@@ -20,6 +20,12 @@ function Slider({
     }
     return [min, max];
   }, [value, defaultValue, min, max]);
+  const sliderId = React.useId();
+  const thumbCount = values.length;
+  const thumbIds = React.useMemo(
+    () => Array.from({ length: thumbCount }, (_, position) => `${sliderId}-${position}`),
+    [sliderId, thumbCount],
+  );
 
   return (
     <SliderPrimitive.Root
@@ -43,10 +49,10 @@ function Slider({
           className="absolute bg-primary select-none data-horizontal:h-full data-vertical:w-full"
         />
       </SliderPrimitive.Track>
-      {values.map((thumbValue) => (
+      {thumbIds.map((thumbId) => (
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
-          key={thumbValue}
+          key={thumbId}
           className="block size-4 shrink-0 rounded-md border border-primary bg-white shadow-sm ring-ring/30 transition-colors select-none hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
         />
       ))}

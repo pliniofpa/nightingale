@@ -142,9 +142,22 @@ function ActiveBackground() {
   );
 }
 
+function DisabledBackground() {
+  const { markBackgroundReady } = usePlaybackStartupActions();
+
+  useEffect(() => {
+    markBackgroundReady('disabled');
+  }, [markBackgroundReady]);
+
+  return <div className="fixed inset-0 bg-black" aria-hidden />;
+}
+
 function BackgroundImpl() {
   useTranslation();
   const { theme } = usePlaybackThemeState();
+  if (theme.kind === 'disabled') {
+    return <DisabledBackground />;
+  }
   return <ActiveBackground key={themeKey(theme)} />;
 }
 

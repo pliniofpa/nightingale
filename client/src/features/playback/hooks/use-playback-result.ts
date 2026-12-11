@@ -38,7 +38,7 @@ type FinalResultsInput = {
   soloScore: number;
 };
 
-function buildFinalResults(input: FinalResultsInput): PlaybackPlayerResult[] {
+export function buildFinalResults(input: FinalResultsInput): PlaybackPlayerResult[] {
   if (!input.multiplayer) {
     return [
       {
@@ -55,6 +55,14 @@ function buildFinalResults(input: FinalResultsInput): PlaybackPlayerResult[] {
     color: player.color,
     score: player.rawScore,
   }));
+}
+
+export function shouldShowPlaybackResult(
+  multiplayer: boolean,
+  queuePlayback: boolean,
+  results: readonly PlaybackPlayerResult[],
+): boolean {
+  return multiplayer || queuePlayback || results.some((result) => result.score > 0);
 }
 
 function finishReady(
@@ -113,8 +121,7 @@ export function usePlaybackResult(
       activeProfile: profileData?.active ?? null,
       soloScore: scoreRef.current,
     });
-    const shouldShowResult =
-      multiplayer || queuePlayback || finalResults.some((result) => result.score > 0);
+    const shouldShowResult = shouldShowPlaybackResult(multiplayer, queuePlayback, finalResults);
 
     if (!shouldShowResult) {
       handleExit();

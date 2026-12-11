@@ -60,3 +60,7 @@ replit.md
 .windsurf/
 .github/copilot-instructions.md
 .github/instructions/
+
+# Android player build output
+client/dist-android/
+client/src-android/gen/

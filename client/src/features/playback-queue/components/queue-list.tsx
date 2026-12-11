@@ -34,23 +34,25 @@ type QueueListProps = {
    * desktop sidebar keeps a dedicated handle instead.
    */
   dragFromRow?: boolean;
+  nextEntryId?: string;
 };
 
 type QueueItemProps = {
   entry: PlaybackQueueEntry;
-  index: number;
+  isNext: boolean;
   disabled: boolean;
   onRemove: (id: string) => void;
   dragFromRow: boolean;
 };
 
-function QueueItem({ entry, index, disabled, onRemove, dragFromRow }: QueueItemProps) {
+function QueueItem({ entry, isNext, disabled, onRemove, dragFromRow }: QueueItemProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: entry.id,
     disabled,
   });
   const rowDrag = dragFromRow
     ? {
+        ...attributes,
         ...listeners,
         tabIndex: disabled ? undefined : 0,
         'aria-label': t('playbackQueue.reorderLabel', { title: entry.song.title }),
@@ -65,7 +67,8 @@ function QueueItem({ entry, index, disabled, onRemove, dragFromRow }: QueueItemP
       className={cn(
         'flex items-center gap-2 bg-background py-2 first:pt-0 last:pb-0',
         isDragging && 'relative z-10 opacity-60',
-        dragFromRow && 'focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none',
+        dragFromRow &&
+          'select-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none',
         dragFromRow && (disabled ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'),
       )}
       {...rowDrag}
@@ -87,7 +90,7 @@ function QueueItem({ entry, index, disabled, onRemove, dragFromRow }: QueueItemP
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center text-sm font-medium">
           <p className="truncate">{entry.song.title}</p>
-          {index === 0 ? (
+          {isNext ? (
             <span className="shrink-0 text-xs font-medium text-primary">
               {t('playbackQueue.queueList.nextUp')}
             </span>
@@ -114,6 +117,7 @@ export function QueueList({
   onMove,
   onRemove,
   dragFromRow = false,
+  nextEntryId = entries.at(0)?.id,
 }: QueueListProps) {
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 6 } });
   const mouseSensor = useSensor(MouseSensor, { activationConstraint: { distance: 6 } });
@@ -153,11 +157,11 @@ export function QueueList({
         strategy={verticalListSortingStrategy}
       >
         <ol className="divide-y">
-          {entries.map((entry, index) => (
+          {entries.map((entry) => (
             <QueueItem
               key={entry.id}
               entry={entry}
-              index={index}
+              isNext={entry.id === nextEntryId}
               disabled={disabled}
               onRemove={onRemove}
               dragFromRow={dragFromRow}

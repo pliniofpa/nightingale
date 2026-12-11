@@ -2,7 +2,7 @@ use app_core::{CachePaths, SetupFolders};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{ApiError, CmdResult, EventEmitter};
+use super::{ApiError, CmdResult, EventEmitter};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -13,7 +13,7 @@ struct TriggerSetupArgs {
     cache_paths: Option<CachePaths>,
 }
 
-pub(crate) fn trigger_setup(events: EventEmitter, payload: Value) -> CmdResult {
+pub(super) fn trigger_setup(events: EventEmitter, payload: Value) -> CmdResult {
     let args: TriggerSetupArgs = if payload.is_null() {
         TriggerSetupArgs {
             data_path: None,

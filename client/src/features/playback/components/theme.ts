@@ -8,6 +8,7 @@ import { shaders } from './shaders';
 export const PITCH_GUIDE_SHADER_ID = 'pitch-guide';
 
 export type PlaybackTheme =
+  | { kind: 'disabled' }
   | { kind: 'shader'; id: string; name: string; shaderIndex: number }
   | { kind: 'pixabay' }
   | { kind: 'source' }
@@ -28,10 +29,13 @@ export const BUILT_IN_BACKGROUND_OPTIONS: BuiltInBackgroundOption[] = [
     label: shader.name,
   })),
   { selection: { kind: 'pixabay' }, label: 'playback.theme.pixabayVideo' },
+  { selection: { kind: 'disabled' }, label: 'playback.theme.disabled' },
 ];
 
 export function themeKey(theme: PlaybackTheme): string {
   switch (theme.kind) {
+    case 'disabled':
+      return 'disabled';
     case 'shader':
       return `shader:${theme.id}`;
     case 'pixabay':
@@ -47,6 +51,8 @@ export function themeKey(theme: PlaybackTheme): string {
 
 export function selectionKey(selection: BackgroundSelection): string {
   switch (selection.kind) {
+    case 'disabled':
+      return 'disabled';
     case 'built_in_shader':
       return `shader:${selection.id}`;
     case 'pixabay':
@@ -72,7 +78,20 @@ export function createPlaybackThemes(
     { kind: 'pixabay' },
     ...(hasSourceVideo ? ([{ kind: 'source' }] satisfies PlaybackTheme[]) : []),
     ...customBackgrounds.map<PlaybackTheme>((background) => ({ kind: 'custom', background })),
+    { kind: 'disabled' },
   ];
+}
+
+function legacyThemeKey(themes: readonly PlaybackTheme[], index: number): string {
+  const pitchGuideIndex = shaders.findIndex((shader) => shader.id === PITCH_GUIDE_SHADER_ID);
+  const legacyIndex = index >= pitchGuideIndex ? index + 1 : index;
+  if (legacyIndex >= 0 && legacyIndex < themes.length) {
+    const legacy = themes[legacyIndex];
+    if (legacy.kind !== 'source') {
+      return themeKey(legacy);
+    }
+  }
+  return themeKey(themes[0]);
 }
 
 export function initialThemeKey(input: {
@@ -81,6 +100,9 @@ export function initialThemeKey(input: {
   selection: BackgroundSelection | null | undefined;
   legacyIndex: number;
 }): string {
+  if (input.selection?.kind === 'disabled') {
+    return 'disabled';
+  }
   if (input.hasSourceVideo) {
     return 'source';
   }
@@ -90,20 +112,13 @@ export function initialThemeKey(input: {
       return selected;
     }
   }
-  const pitchGuideIndex = shaders.findIndex((shader) => shader.id === PITCH_GUIDE_SHADER_ID);
-  const legacyIndex =
-    input.legacyIndex >= pitchGuideIndex ? input.legacyIndex + 1 : input.legacyIndex;
-  if (legacyIndex >= 0 && legacyIndex < input.themes.length) {
-    const legacy = input.themes[legacyIndex];
-    if (legacy.kind !== 'source') {
-      return themeKey(legacy);
-    }
-  }
-  return themeKey(input.themes[0]);
+  return legacyThemeKey(input.themes, input.legacyIndex);
 }
 
 export function selectionForTheme(theme: PlaybackTheme): BackgroundSelection | null {
   switch (theme.kind) {
+    case 'disabled':
+      return { kind: 'disabled' };
     case 'shader':
       return { kind: 'built_in_shader', id: theme.id };
     case 'pixabay':
@@ -119,6 +134,8 @@ export function selectionForTheme(theme: PlaybackTheme): BackgroundSelection | n
 
 export function themeName(theme: PlaybackTheme, videoFlavor: VideoFlavor): string {
   switch (theme.kind) {
+    case 'disabled':
+      return t('playback.theme.disabled');
     case 'source':
       return t('playback.theme.sourceVideo');
     case 'pixabay':

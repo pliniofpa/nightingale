@@ -3,28 +3,33 @@ name = "app-core"
 version = "1.5.0"
 edition = "2024"
 
+[features]
+default = ["full"]
+remote-link = ["dep:qrcode"]
+full = ["dep:dirs", "dep:ts-rs", "dep:walkdir", "dep:ureq", "dep:urlencoding", "dep:rand", "dep:tiny_http", "dep:tracing", "dep:diesel", "dep:libsqlite3-sys", "dep:url", "dep:chacha20poly1305", "dep:base64", "dep:md-5", "dep:qrcode"]
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-dirs = "6"
-ts-rs = { version = "12", features = ["no-serde-warnings"] }
-walkdir = "2"
+dirs = { version = "6", optional = true }
+ts-rs = { version = "12", features = ["no-serde-warnings"], optional = true }
+walkdir = { version = "2", optional = true }
 blake3 = "1"
 lofty = "0.23"
-ureq = { version = "3", features = ["json"] }
-urlencoding = "2"
-rand = "0.9"
-tiny_http = "0.12.0"
-tracing = "0.1"
-diesel = { version = "~2.2.12", features = ["sqlite", "serde_json"] }
-libsqlite3-sys = { version = "0.35.0", features = ["bundled"] }
-url = "2"
-chacha20poly1305 = "0.10"
-base64 = "0.22"
-md-5 = "0.10"
+ureq = { version = "3", features = ["json"], optional = true }
+urlencoding = { version = "2", optional = true }
+rand = { version = "0.9", optional = true }
+tiny_http = { version = "0.12.0", optional = true }
+tracing = { version = "0.1", optional = true }
+diesel = { version = "~2.2.12", features = ["sqlite", "serde_json"], optional = true }
+libsqlite3-sys = { version = "0.35.0", features = ["bundled"], optional = true }
+url = { version = "2", optional = true }
+chacha20poly1305 = { version = "0.10", optional = true }
+base64 = { version = "0.22", optional = true }
+md-5 = { version = "0.10", optional = true }
 zip = { version = "4", default-features = false }
 unicode-normalization = "0.1"
-qrcode = { version = "0.14", default-features = false }
+qrcode = { version = "0.14", default-features = false, optional = true }
 
 [build-dependencies]
 dotenvy = "0.15"

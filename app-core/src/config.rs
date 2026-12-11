@@ -645,7 +645,7 @@ impl AppConfig {
         self.mic_latency_compensation_sec
             .map(|v| v as f32)
             .unwrap_or(0.08)
-            .clamp(0.0, 0.5)
+            .clamp(0.0, 0.8)
     }
 
     pub fn language_override(&self, file_hash: &str) -> Option<&str> {

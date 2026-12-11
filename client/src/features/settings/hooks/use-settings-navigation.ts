@@ -19,6 +19,7 @@ import {
   getSettingsStops,
   type SettingsTab,
 } from '@/features/settings/components/constants';
+import { usePlaybackCapabilities } from '@/shared/hooks/use-playback-capabilities';
 import { cn } from '@/shared/utils/cn';
 
 const FOCUS_RING = 'relative z-10 ring-2 ring-primary';
@@ -48,6 +49,7 @@ type UseSettingsNavigationOptions = {
   containerRef: RefObject<HTMLDivElement | null>;
   enabled: boolean;
   tab: SettingsTab;
+  tabs?: typeof SETTINGS_TABS;
   isParakeet: boolean;
   hasMultiChannelInput: boolean;
   micMonitorGain: number;
@@ -70,6 +72,7 @@ export function useSettingsNavigation({
   containerRef,
   enabled,
   tab,
+  tabs = SETTINGS_TABS,
   isParakeet,
   hasMultiChannelInput,
   micMonitorGain,
@@ -87,12 +90,25 @@ export function useSettingsNavigation({
   onPitchGraphScaleChange,
   onVocalThresholdChange,
 }: UseSettingsNavigationOptions) {
-  const stops = useMemo(
-    () => getSettingsStops(tab, isParakeet, hasMultiChannelInput),
-    [hasMultiChannelInput, isParakeet, tab],
+  const { microphoneMonitoring, backgroundSelection } = usePlaybackCapabilities();
+  const hiddenSegments = useMemo(
+    () =>
+      new Set<number>([
+        ...(tab === 'general' && !microphoneMonitoring ? [NAV.general.micMonitorGain] : []),
+        ...(tab === 'playback' && !backgroundSelection ? [NAV.playback.background] : []),
+      ]),
+    [tab, microphoneMonitoring, backgroundSelection],
   );
+  const segments = useMemo(
+    () =>
+      getSettingsStops(tab, isParakeet, hasMultiChannelInput, tabs.length)
+        .map((size, index) => ({ size, index }))
+        .filter(({ index }) => !hiddenSegments.has(index)),
+    [hasMultiChannelInput, isParakeet, tab, tabs.length, hiddenSegments],
+  );
+  const stops = useMemo(() => segments.map(({ size }) => size), [segments]);
   const itemCount = useMemo(() => stops.reduce((sum, size) => sum + size, 0), [stops]);
-  const footerSegment = stops.length - 1;
+  const footerSegment = segments.at(-1)?.index ?? 0;
 
   const { isFocused, focusSegment } = useDialogNav({
     open: enabled,
@@ -100,7 +116,8 @@ export function useSettingsNavigation({
     stops,
     onBack,
     containerRef,
-    onAction: (segment, slot, action) => {
+    onAction: (visibleSegment, slot, action) => {
+      const segment = segments[visibleSegment].index;
       const adjustGeneral = (): boolean => {
         if (segment === NAV.general.micMonitorGain) {
           const delta = action.right ? MIC_MONITOR_GAIN_STEP : -MIC_MONITOR_GAIN_STEP;
@@ -152,7 +169,7 @@ export function useSettingsNavigation({
       };
 
       if (segment === NAV.tabSegment && action.confirm) {
-        onTabChange(SETTINGS_TABS[slot].value);
+        onTabChange(tabs[slot].value);
         return true;
       }
 
@@ -171,7 +188,8 @@ export function useSettingsNavigation({
   });
 
   const getFocusClassName = (segment: number, slot = 0) => {
-    return cn(NO_FOCUS_RING, isFocused(segment, slot) && FOCUS_RING);
+    const visibleSegment = segments.findIndex(({ index }) => index === segment);
+    return cn(NO_FOCUS_RING, visibleSegment >= 0 && isFocused(visibleSegment, slot) && FOCUS_RING);
   };
 
   const syncFocusFromElement = (target: EventTarget | null) => {

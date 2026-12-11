@@ -1,3 +1,4 @@
+import { isPreparedPlayer } from '@/bridge/runtime';
 import { BUILT_IN_BACKGROUND_OPTIONS, selectionKey } from '@/features/playback/components/theme';
 import { t } from '@/i18n';
 import type { AppConfig } from '@/types/AppConfig';
@@ -15,7 +16,9 @@ export function backgroundOptions(
   customBackgrounds: readonly CustomBackground[],
 ): BackgroundOption[] {
   return [
-    ...BUILT_IN_BACKGROUND_OPTIONS.map((option) => ({
+    ...BUILT_IN_BACKGROUND_OPTIONS.filter(
+      (option) => !isPreparedPlayer || option.selection.kind !== 'pixabay',
+    ).map((option) => ({
       value: selectionKey(option.selection),
       label: option.label,
       description: 'settings.lib.backgroundOptions.builtIn',

@@ -32,7 +32,7 @@ const dialogFocusClass = (open: boolean, focusedIndex: number, index: number): s
     open && focusedIndex === index && 'ring-2 ring-primary',
   );
 
-function ClearQueueButton({
+export function ClearQueueButton({
   entries,
   disabled,
   clearing,
@@ -58,7 +58,10 @@ function ClearQueueButton({
         <Button
           variant="destructive"
           size="icon-lg"
-          className={blockClass}
+          className={cn(
+            blockClass,
+            'bg-destructive text-white hover:bg-destructive dark:bg-destructive dark:hover:bg-destructive',
+          )}
           disabled={disabled || clearing}
           aria-label={t('playbackQueue.queueSidebar.clearPlaybackQueue')}
           title={t('playbackQueue.queueSidebar.clearQueue')}
@@ -79,7 +82,10 @@ function ClearQueueButton({
           </AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
-            className={dialogFocusClass(open, focusedIndex, 1)}
+            className={cn(
+              dialogFocusClass(open, focusedIndex, 1),
+              'bg-destructive text-white hover:bg-destructive dark:bg-destructive dark:hover:bg-destructive',
+            )}
             onClick={confirmClear}
           >
             {t('playbackQueue.queueSidebar.clearQueue')}

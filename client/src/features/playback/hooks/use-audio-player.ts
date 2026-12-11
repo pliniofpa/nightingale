@@ -1,22 +1,23 @@
 /**
- * Web Audio–based playback for instrumental + guide vocals, with a shared
+ * Web Audio buffer output for instrumental + guide vocals, with a shared
  * rAF tick that notifies subscribers for visuals (background sync, lyrics, HUD).
  * The returned API object is referentially stable across renders when its fields are unchanged.
  *
  * Graph: instrumental buffer → master gain → destination; vocals buffer → guide gain → master gain.
  * Playback position is derived from AudioContext.currentTime and a (offset, contextTimeAtStart)
  * pair because BufferSourceNode is one-shot: pause/seek recreate sources rather than mutating time.
+ * The exported hook selects this output or media-element output at composition time.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { PlaybackAdapter } from '@/bridge/playback';
-import { playbackAdapter } from '@/bridge/playback';
+import { useMediaAudioPlayer } from '@/features/playback/hooks/use-media-audio-player';
 import { t } from '@/i18n';
 
 export type TimeSubscriber = (time: number) => void;
 
-type InitialVolumes = {
+export type InitialVolumes = {
   guide: number;
   master: number;
 };
@@ -46,11 +47,11 @@ export type AudioPlayer = {
   getAudioContext: () => AudioContext | null;
 };
 
-export function useAudioPlayer(
+function useWebAudioPlayer(
   fileHash: string,
   initialVolumes: InitialVolumes,
   enabled: boolean,
-  adapter: PlaybackAdapter = playbackAdapter,
+  adapter: PlaybackAdapter,
 ): AudioPlayer {
   const { guide: initialGuideVolume, master: initialMasterVolume } = initialVolumes;
   const ctxRef = useRef<AudioContext | null>(null);
@@ -79,6 +80,18 @@ export function useAudioPlayer(
   const [guideVolume, setGuideVolumeState] = useState(initialGuideVolume);
   const [masterVolume, setMasterVolumeState] = useState(initialMasterVolume);
   const [guideAvailable, setGuideAvailable] = useState(true);
+
+  const closeContext = useCallback((context: AudioContext) => {
+    if (ctxRef.current !== context) {
+      return;
+    }
+    ctxRef.current = null;
+    if (context.state !== 'closed') {
+      void context.close().catch((reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : String(reason));
+      });
+    }
+  }, []);
 
   const getVocalsBuffer = useCallback(() => vocalsBufRef.current, []);
 
@@ -142,6 +155,11 @@ export function useAudioPlayer(
         return;
       }
 
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch((reason: unknown) => {
+          setError(reason instanceof Error ? reason.message : 'Could not resume audio');
+        });
+      }
       stopSources();
 
       const clamped = Math.max(0, Math.min(offset, instBuf.duration));
@@ -170,7 +188,7 @@ export function useAudioPlayer(
       startOffsetRef.current = clamped;
       startContextTimeRef.current = ctx.currentTime;
 
-      instSrc.start(0, clamped);
+      instSrc.start(startContextTimeRef.current, clamped);
       instrumentalSrcRef.current = instSrc;
 
       // No vocals stem (LRC-provided, no separation): play the original mix
@@ -179,7 +197,7 @@ export function useAudioPlayer(
         const vocSrc = ctx.createBufferSource();
         vocSrc.buffer = vocBuf;
         vocSrc.connect(gainNode);
-        vocSrc.start(0, clamped);
+        vocSrc.start(startContextTimeRef.current, clamped);
         vocalsSrcRef.current = vocSrc;
       }
 
@@ -202,6 +220,7 @@ export function useAudioPlayer(
     startContextTimeRef.current = 0;
     currentTimeRef.current = 0;
 
+    const controller = new AbortController();
     const ctx = new AudioContext();
     ctxRef.current = ctx;
 
@@ -228,7 +247,7 @@ export function useAudioPlayer(
         setGuideAvailable(vocalsUrl !== null);
 
         const [instData, vocData] = await Promise.all([
-          fetch(paths.instrumental).then((r) => {
+          fetch(paths.instrumental, { signal: controller.signal }).then((r) => {
             if (!r.ok) {
               throw new Error(t('playback.audio.instrumentalFetchError', { status: r.status }));
             }
@@ -238,7 +257,7 @@ export function useAudioPlayer(
 
           vocalsUrl === null
             ? Promise.resolve(null)
-            : fetch(vocalsUrl).then((r) => {
+            : fetch(vocalsUrl, { signal: controller.signal }).then((r) => {
                 if (!r.ok) {
                   throw new Error(t('playback.audio.vocalsFetchError', { status: r.status }));
                 }
@@ -249,10 +268,6 @@ export function useAudioPlayer(
 
         if (isCancelled()) {
           return undefined;
-        }
-
-        if (ctx.state === 'suspended') {
-          await ctx.resume();
         }
 
         const [instBuf, vocBuf] = await Promise.all([
@@ -281,45 +296,47 @@ export function useAudioPlayer(
         }
       });
 
-    let lastNotify = 0;
-    const NOTIFY_INTERVAL = 33;
-
-    const tick = () => {
-      if (isCancelled()) {
-        return;
-      }
-
-      if (playingRef.current && ctxRef.current) {
-        const now = performance.now();
-        const currentTime =
-          startOffsetRef.current + (ctxRef.current.currentTime - startContextTimeRef.current);
-        currentTimeRef.current = currentTime;
-
-        if (now - lastNotify >= NOTIFY_INTERVAL) {
-          lastNotify = now;
-          for (const fn of subscribersRef.current) {
-            fn(currentTime);
-          }
-        }
-      }
-
-      rafRef.current = requestAnimationFrame(tick);
-    };
-
-    rafRef.current = requestAnimationFrame(tick);
-
     return () => {
       cancelled = true;
+      controller.abort();
       cancelAnimationFrame(rafRef.current);
       stopSources();
       instrumentalBufRef.current = null;
       vocalsBufRef.current = null;
       vocalsGainRef.current = null;
       masterGainRef.current = null;
-      void ctx.close();
-      ctxRef.current = null;
+      closeContext(ctx);
     };
-  }, [adapter, enabled, fileHash, initialGuideVolume, initialMasterVolume, stopSources]);
+  }, [
+    adapter,
+    enabled,
+    fileHash,
+    initialGuideVolume,
+    initialMasterVolume,
+    stopSources,
+    closeContext,
+  ]);
+
+  useEffect(() => {
+    if (!isPlaying) {
+      return undefined;
+    }
+    let lastNotify = 0;
+    const tick = (now: number) => {
+      if (!playingRef.current) {
+        return;
+      }
+      const currentTime = getCurrentTime();
+      currentTimeRef.current = currentTime;
+      if (now - lastNotify >= 33) {
+        lastNotify = now;
+        notifySubscribers(currentTime);
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [getCurrentTime, isPlaying, notifySubscribers]);
 
   const play = useCallback(() => {
     if (playingRef.current) {
@@ -333,6 +350,7 @@ export function useAudioPlayer(
     const ctx = ctxRef.current;
     if (ctx && playingRef.current) {
       startOffsetRef.current += ctx.currentTime - startContextTimeRef.current;
+      currentTimeRef.current = startOffsetRef.current;
     }
 
     stopSources();
@@ -391,9 +409,11 @@ export function useAudioPlayer(
 
     stopSources();
 
-    void ctxRef.current?.close();
-    ctxRef.current = null;
-  }, [stopSources]);
+    const context = ctxRef.current;
+    if (context !== null) {
+      closeContext(context);
+    }
+  }, [stopSources, closeContext]);
 
   return useMemo(
     () => ({
@@ -441,4 +461,27 @@ export function useAudioPlayer(
       getAudioContext,
     ],
   );
+}
+
+export type AudioOutput = 'web-audio' | 'media-element';
+
+export function useAudioPlayer(
+  fileHash: string,
+  initialVolumes: InitialVolumes,
+  enabled: boolean,
+  { adapter, output = 'web-audio' }: { adapter: PlaybackAdapter; output?: AudioOutput },
+): AudioPlayer {
+  const web = useWebAudioPlayer(
+    fileHash,
+    initialVolumes,
+    enabled && output === 'web-audio',
+    adapter,
+  );
+  const media = useMediaAudioPlayer(
+    fileHash,
+    initialVolumes,
+    enabled && output === 'media-element',
+    adapter,
+  );
+  return output === 'media-element' ? media : web;
 }

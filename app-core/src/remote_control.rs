@@ -4,7 +4,7 @@
 //! next to `config.json` instead of `AppConfig`. The token is stable across
 //! restarts on purpose — a QR the host printed earlier keeps working.
 
-use std::net::{IpAddr, Ipv4Addr, UdpSocket};
+use crate::remote_link::{lan_ip, qr_svg};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,6 @@ use serde::{Deserialize, Serialize};
 pub const REMOTE_PORT: u16 = 64449;
 
 const TOKEN_BYTES: usize = 16;
-const QR_QUIET_MODULES: i64 = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -116,37 +115,4 @@ fn new_token() -> String {
 /// no LAN address. Plain IP on purpose: mDNS names are unreliable on phones.
 pub fn lan_base(port: u16) -> Option<String> {
     lan_ip().map(|ip| format!("http://{ip}:{port}"))
-}
-
-/// Best-effort LAN address: connecting a UDP socket to a public address only
-/// resolves a route, it sends nothing. Behind a VPN or with an unusual routing
-/// table this can still be wrong, which is why the UI also shows the URL text
-/// and lets the operator correct it.
-pub fn lan_ip() -> Option<IpAddr> {
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
-    socket.connect((Ipv4Addr::new(8, 8, 8, 8), 80)).ok()?;
-    let address = socket.local_addr().ok()?.ip();
-
-    (!address.is_loopback() && !address.is_unspecified()).then_some(address)
-}
-
-fn qr_svg(data: &str) -> Result<String, String> {
-    let code = qrcode::QrCode::new(data.as_bytes()).map_err(|error| error.to_string())?;
-    let colors = code.to_colors();
-    let width = code.width() as i64;
-    let side = width + QR_QUIET_MODULES * 2;
-
-    let mut path = String::new();
-    for (index, color) in colors.iter().enumerate() {
-        if *color != qrcode::types::Color::Dark {
-            continue;
-        }
-        let x = (index as i64 % width) + QR_QUIET_MODULES;
-        let y = (index as i64 / width) + QR_QUIET_MODULES;
-        path.push_str(&format!("M{x} {y}h1v1h-1z"));
-    }
-
-    Ok(format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {side} {side}" shape-rendering="crispEdges"><rect width="{side}" height="{side}" fill="#fff"/><path d="{path}" fill="#000"/></svg>"##
-    ))
 }

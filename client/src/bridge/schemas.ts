@@ -22,6 +22,7 @@ const cachePathsSchema: z.ZodType<CachePaths> = z.object({
 });
 
 const backgroundSelectionSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('disabled') }),
   z.object({ kind: z.literal('built_in_shader'), id: z.string() }),
   z.object({ kind: z.literal('pixabay') }),
   z.object({ kind: z.literal('custom'), id: z.string() }),
@@ -127,14 +128,11 @@ export const queuePlaybackRequestSchema = z.object({
 export type QueuePlaybackPlayer = z.infer<typeof playbackPlayerSchema>;
 
 /** Microphones the host offers to remote clients. */
-export const remoteMicrophoneSchema = z.object({
-  deviceId: z.string().min(1),
-  label: z.string(),
-});
-
-export const remoteMicrophonesSchema = z.array(remoteMicrophoneSchema);
-
-export type RemoteMicrophone = z.infer<typeof remoteMicrophoneSchema>;
+export {
+  remoteMicrophoneSchema,
+  remoteMicrophonesSchema,
+  type RemoteMicrophone,
+} from '@/bridge/playback-remote-schema';
 
 export const appConfigSchema: z.ZodType<AppConfig> = z.object({
   data_path: nullableString,

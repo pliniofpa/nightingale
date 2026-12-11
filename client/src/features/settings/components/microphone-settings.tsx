@@ -8,6 +8,8 @@ import { Field } from '@/shared/components/ui/field';
 import { Label } from '@/shared/components/ui/label';
 import { Slider } from '@/shared/components/ui/slider';
 import { useConfigMutation } from '@/shared/config/use-config-mutation';
+import { usePlaybackCapabilities } from '@/shared/hooks/use-playback-capabilities';
+import { cn } from '@/shared/utils/cn';
 import type { AppConfig } from '@/types/AppConfig';
 
 import { NAV } from './constants';
@@ -52,6 +54,9 @@ const microphoneDiscoveryHint = (query: MicDevicesQuery): string => {
   if (query.isFetching) {
     return t('settings.microphone.searching');
   }
+  if (query.data.length === 1 && query.data[0].channelCount === 1) {
+    return t('settings.microphone.singleChannel');
+  }
   return t('settings.microphone.description');
 };
 
@@ -94,6 +99,7 @@ export function MicrophoneSettings({
   onMonitorGainChange,
   onLatencyChange,
 }: MicrophoneSettingsProps) {
+  const { microphoneMonitoring } = usePlaybackCapabilities();
   const { mutate } = useConfigMutation();
   const micDevicesQuery = useMicDevicesQuery(undefined, true, combineMultiChannel);
   const capabilityQuery = useMicDevicesQuery(undefined, !combineMultiChannel, true);
@@ -120,10 +126,11 @@ export function MicrophoneSettings({
     <>
       <Field>
         <Label>{t('settings.microphoneSettings.microphone')}</Label>
-        {hasMultiChannelInput ? (
+        {micDevices.length > 0 ? (
           <Label className="gap-1.5 text-xs/relaxed font-normal text-muted-foreground">
             <Checkbox
-              checked={combineMultiChannel}
+              checked={combineMultiChannel || !hasMultiChannelInput}
+              disabled={!hasMultiChannelInput}
               className={getFocusClassName(NAV.general.microphone, 0)}
               onCheckedChange={(checked) => mutate({ combine_multi_channel: checked === true })}
             />
@@ -147,22 +154,24 @@ export function MicrophoneSettings({
         <MicrophoneRetryButton query={micDevicesQuery} />
       </Field>
 
-      <Field>
-        <Label>{t('settings.microphoneSettings.micMonitorGain')}</Label>
-        <Hint>
-          {t('settings.microphoneSettings.volumeOfYourMicrophonePlayedDescription', {
-            value1: monitorGainPct,
-          })}
-        </Hint>
-        <Slider
-          min={0}
-          max={200}
-          step={1}
-          value={[monitorGainPct]}
-          onValueChange={([pct]) => onMonitorGainChange(pct / 100)}
-          className={getFocusClassName(NAV.general.micMonitorGain)}
-        />
-      </Field>
+      {microphoneMonitoring && (
+        <Field>
+          <Label>{t('settings.microphoneSettings.micMonitorGain')}</Label>
+          <Hint>
+            {t('settings.microphoneSettings.volumeOfYourMicrophonePlayedDescription', {
+              value1: monitorGainPct,
+            })}
+          </Hint>
+          <Slider
+            min={0}
+            max={200}
+            step={5}
+            value={[monitorGainPct]}
+            onValueChange={([pct]) => onMonitorGainChange(pct / 100)}
+            className={cn('min-h-11', getFocusClassName(NAV.general.micMonitorGain))}
+          />
+        </Field>
+      )}
 
       <MicLatencyField
         selectedMicId={preferredMic}

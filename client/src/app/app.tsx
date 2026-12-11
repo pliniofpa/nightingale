@@ -11,6 +11,7 @@ import { MenuLayout } from '@/features/menu/menu';
 import { MenuFocusProvider } from '@/features/menu/providers/menu-focus-context';
 import { Playback } from '@/features/playback/playback';
 import { RemoteQueuePage } from '@/features/remote/remote-queue';
+import { SETTINGS_TABS } from '@/features/settings/components/constants';
 import { SettingsPage } from '@/features/settings/settings';
 import { useUpdate } from '@/features/updates/queries/use-update';
 import { syncLanguagePreference, useTranslation } from '@/i18n';
@@ -45,7 +46,7 @@ const InnerWrapper = () => (
           <Routes>
             <Route path="/" element={<MenuLayout />}>
               <Route index element={<LibraryPage />} />
-              <Route path="settings" element={<SettingsPage />} />
+              <Route path="settings" element={<SettingsPage tabs={SETTINGS_TABS} />} />
             </Route>
             <Route path="/playback" element={<Playback />} />
           </Routes>

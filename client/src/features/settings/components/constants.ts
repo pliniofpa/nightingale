@@ -8,7 +8,7 @@ import type { AppConfig } from '@/types/AppConfig';
 
 export { PLAYBACK_SCALE_MAX, PLAYBACK_SCALE_MIN } from '@/features/playback/lib/display-scale';
 
-export type SettingsTab = 'general' | 'playback' | 'analysis' | 'log';
+export type SettingsTab = 'general' | 'playback' | 'analysis' | 'log' | 'about';
 export type SettingsOption = {
   value: string;
   label: TranslationKey;
@@ -148,9 +148,9 @@ export const DEFAULTS = {
   | 'lyrics_romanization_mode'
 >;
 
-export const MIC_MONITOR_GAIN_STEP = 0.01;
+export const MIC_MONITOR_GAIN_STEP = 0.05;
 export const MIC_MONITOR_GAIN_MAX = 2;
-export const MIC_LATENCY_STEP = 0.005;
+export const MIC_LATENCY_STEP = 0.025;
 export const MIC_LATENCY_MAX = MAX_MIC_LATENCY_COMPENSATION_SEC;
 export const PLAYBACK_SCALE_STEP = 0.05;
 // Vocal-detection threshold is stored as a fraction of peak RMS (0-1) but shown
@@ -214,9 +214,8 @@ export function getSettingsStops(
   tab: SettingsTab,
   isParakeet: boolean,
   hasMultiChannelInput: boolean,
+  tabs = SETTINGS_TABS.length,
 ) {
-  const tabs = SETTINGS_TABS.length;
-
   if (tab === 'general') {
     return [tabs, 2, 2, hasMultiChannelInput ? 2 : 1, 1, 2, 2, 2];
   }
@@ -225,6 +224,9 @@ export function getSettingsStops(
   }
   if (tab === 'log') {
     return [tabs, 2];
+  }
+  if (tab === 'about') {
+    return [tabs, 2, 2];
   }
 
   return isParakeet

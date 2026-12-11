@@ -4,6 +4,7 @@ import { playbackAdapter } from '@/bridge/playback';
 import { useBackgroundLifecycle } from '@/features/playback/components/background-lifecycle-context';
 import { useSourceVideoSync } from '@/features/playback/hooks/use-source-video-sync';
 import { VIDEO_CLASS_NAME } from '@/features/playback/lib/video-styles';
+import { usePlaybackMedia } from '@/features/playback/providers/playback-media-context';
 import { usePlaybackThemeState } from '@/features/playback/providers/playback-theme-context';
 import {
   usePlaybackTransportActions,
@@ -18,14 +19,16 @@ const playableSource = (path: string | undefined, src: string | null): src is st
   typeof path === 'string' && path !== '' && typeof src === 'string' && src !== '';
 
 function useMediaUrl(filePath: string): string | null {
+  const prepared = usePlaybackMedia();
   const [media, setMedia] = useState<{ filePath: string; src: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
-    void playbackAdapter.init().then(() => {
+    const adapter = prepared?.adapter ?? playbackAdapter;
+    void adapter.init().then(() => {
       if (!cancelled) {
-        setMedia({ filePath, src: playbackAdapter.toMediaUrl(filePath) });
+        setMedia({ filePath, src: adapter.toMediaUrl(filePath) });
       }
       return undefined;
     });
@@ -33,7 +36,7 @@ function useMediaUrl(filePath: string): string | null {
     return () => {
       cancelled = true;
     };
-  }, [filePath]);
+  }, [filePath, prepared]);
 
   return media?.filePath === filePath ? media.src : null;
 }

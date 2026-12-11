@@ -64,7 +64,13 @@ export function PlaybackActionButtons({
           type="button"
           variant={action.variant}
           disabled={disabled}
-          className={cn(NO_FOCUS_RING, open && focusedIndex === index && RING, buttonClassName)}
+          className={cn(
+            NO_FOCUS_RING,
+            action.variant === 'destructive' &&
+              'bg-destructive text-white hover:bg-destructive dark:bg-destructive dark:hover:bg-destructive',
+            open && focusedIndex === index && RING,
+            buttonClassName,
+          )}
           onClick={() => onCommand(action.command)}
         >
           {t(action.labelKey)}

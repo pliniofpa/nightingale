@@ -1,8 +1,10 @@
+import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { z } from 'zod';
 
 import { windowImmersive } from '@/bridge/window';
 
-import { isTauri } from './runtime';
+import { isPreparedPlayer, isTauri } from './runtime';
 
 export const FULLSCREEN_CHANGE_EVENT = 'nightingale:fullscreen-change';
 
@@ -16,14 +18,24 @@ const tauriWindow = () => {
 };
 
 export const isFullScreen = (): Promise<boolean> => {
-  if (!isTauri) {
+  if (isTauri && isPreparedPlayer) {
+    return invoke<unknown>('prepared_fullscreen').then((value) => z.boolean().parse(value));
+  }
+  if (!isTauri || isPreparedPlayer) {
     return Promise.resolve(typeof document !== 'undefined' && document.fullscreenElement !== null);
   }
   return windowImmersive();
 };
 
 export const setFullScreen = async (next: boolean): Promise<void> => {
-  if (!isTauri) {
+  if (isTauri && isPreparedPlayer) {
+    const enabled = z
+      .boolean()
+      .parse(await invoke<unknown>('prepared_fullscreen', { enabled: next }));
+    window.dispatchEvent(new CustomEvent(FULLSCREEN_CHANGE_EVENT, { detail: enabled }));
+    return;
+  }
+  if (!isTauri || isPreparedPlayer) {
     if (typeof document === 'undefined') {
       return;
     }

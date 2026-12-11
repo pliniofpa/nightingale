@@ -5,7 +5,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   type ReactNode,
 } from 'react';
 import { toast } from 'sonner';
@@ -14,17 +13,21 @@ import type { PlaybackPlayer } from '@/bridge/playback-session';
 import { useMicCapture, useMicPitch } from '@/features/microphone/hooks/use-mic-pitch';
 import { useMicReactive, type MicReactiveRef } from '@/features/microphone/hooks/use-mic-reactive';
 import { useMicDevices, type MicDevice } from '@/features/microphone/queries/use-mic-devices';
+import { isPitchGuideTheme, type PlaybackTheme } from '@/features/playback/components/theme';
 import {
   usePitchScoring,
   type PitchScoringSource,
 } from '@/features/playback/hooks/use-pitch-scoring';
 import { usePlaybackConfigPersist } from '@/features/playback/hooks/use-playback-config-persist';
+import { useReferencePitchTrack } from '@/features/playback/hooks/use-reference-pitch-track';
 import { DEFAULT_MIC_LATENCY_COMPENSATION_SEC } from '@/features/playback/lib/pitch/constants';
 import type { PitchSeries } from '@/features/playback/lib/pitch/state';
 import { t } from '@/i18n';
+import { usePlaybackCapabilities } from '@/shared/hooks/use-playback-capabilities';
 import { defaultPlayerColor, type PlayerColor } from '@/shared/player-colors';
 import type { AppConfig } from '@/types/AppConfig';
 
+import { usePlaybackThemeState } from './playback-theme-context';
 import {
   usePlaybackTransportActions,
   usePlaybackTransportState,
@@ -51,6 +54,7 @@ export type PlaybackMicState = {
   devices: readonly MicDevice[];
   micUserEnabled: boolean;
   micMonitorUserEnabled: boolean;
+  micMonitorAvailable: boolean;
   selectedMicId: string | null;
   micName: string;
   pitchScore: number | null;
@@ -96,6 +100,7 @@ type PlayerMicInput = {
   emitAudio: boolean;
   source: PitchScoringSource;
   latencySec: number;
+  devices: readonly MicDevice[];
 };
 
 type CaptureSettings = {
@@ -178,9 +183,16 @@ function usePlayerMic({
   emitAudio,
   source,
   latencySec,
+  devices,
 }: PlayerMicInput): InternalPlayerMicState {
-  const shouldCapture = captureEnabled && player.present;
-  const shouldTrackPitch = pitchEnabled && player.present;
+  const available = devices.some(
+    (device) =>
+      player.microphoneId === null ||
+      device.deviceId === player.microphoneId ||
+      device.name === player.microphoneId,
+  );
+  const shouldCapture = [captureEnabled, player.present, available].every(Boolean);
+  const shouldTrackPitch = [pitchEnabled, player.present, available].every(Boolean);
   const captureOptions = useMemo(() => ({ emit_audio: emitAudio }), [emitAudio]);
   const { active: micCaptureActive, error: micCaptureError } = useMicCapture({
     captureId: player.id,
@@ -194,7 +206,11 @@ function usePlayerMic({
     error: micPitchError,
   } = useMicPitch(player.id, shouldTrackPitch);
   const { series, score } = usePitchScoring(
-    { ...source, isReady: source.isReady && player.present },
+    {
+      ...source,
+      isReady: source.isReady && player.present,
+      tracking: source.tracking && player.present,
+    },
     latestPitch,
     latencySec,
   );
@@ -244,6 +260,7 @@ type MicStateInput = {
   primary: PlaybackPlayerMicState;
   micUserEnabled: boolean;
   micMonitorUserEnabled: boolean;
+  micMonitorAvailable: boolean;
 };
 
 function micState(input: MicStateInput): PlaybackMicState {
@@ -255,6 +272,7 @@ function micState(input: MicStateInput): PlaybackMicState {
       devices: input.devices,
       micUserEnabled: true,
       micMonitorUserEnabled: input.micMonitorUserEnabled,
+      micMonitorAvailable: input.micMonitorAvailable,
       selectedMicId: primary.microphoneId,
       micName: primary.micName,
       pitchScore: primary.pitchScore,
@@ -271,6 +289,7 @@ function micState(input: MicStateInput): PlaybackMicState {
     devices: input.devices,
     micUserEnabled: input.micUserEnabled,
     micMonitorUserEnabled: input.micMonitorUserEnabled,
+    micMonitorAvailable: input.micMonitorAvailable,
     selectedMicId: primary.microphoneId,
     micName: primary.micName,
     pitchScore: primary.pitchScore,
@@ -282,27 +301,54 @@ function micState(input: MicStateInput): PlaybackMicState {
   };
 }
 
+function micEnabled(enabled: boolean, devices: readonly MicDevice[]) {
+  return enabled && devices.length > 0;
+}
+
+function monitoringEnabled(config: AppConfig | null, available: boolean) {
+  return available && config?.mic_monitoring === true;
+}
+
+function reactiveInput(player: PlaybackPlayerMicState, theme: PlaybackTheme) {
+  const reactive =
+    theme.kind === 'shader' ||
+    (theme.kind === 'custom' && theme.background.background_type === 'shader');
+  return { captureId: player.id, enabled: reactive && player.micReady };
+}
+
 export function PlaybackMicProvider({ config, players, children }: PlaybackMicProviderProps) {
   const sessionPlayers = players ?? EMPTY_PLAYERS;
   const { isReady, isPlaying, paused, duration } = usePlaybackTransportState();
   const { subscribe, getScoringBuffer } = usePlaybackTransportActions();
   const persistConfig = usePlaybackConfigPersist(config);
   const multiplayer = sessionPlayers.length > 0;
-  const [micUserEnabled, setMicUserEnabled] = useState(config?.mic_active ?? true);
-  const [micMonitorUserEnabled, setMicMonitorUserEnabled] = useState(
-    config?.mic_monitoring ?? false,
-  );
-  const [selectedMicId, setSelectedMicId] = useState<string | null>(config?.preferred_mic ?? null);
+  const { microphoneMonitoring: micMonitorAvailable } = usePlaybackCapabilities();
+  const micUserEnabled = config?.mic_active ?? true;
+  const micMonitorUserEnabled = monitoringEnabled(config, micMonitorAvailable);
+  const selectedMicId = config?.preferred_mic ?? null;
   const micDevices = useMicDevices(undefined, combineMultiChannel(config, multiplayer));
   const settings = captureSettings(
     multiplayer,
     isReady && isPlaying && !paused,
-    micUserEnabled,
+    micEnabled(micUserEnabled, micDevices),
     micMonitorUserEnabled,
   );
+  const { theme } = usePlaybackThemeState();
+  const tracking = [
+    multiplayer,
+    micEnabled(micUserEnabled, micDevices),
+    isPitchGuideTheme(theme),
+  ].some(Boolean);
+  const referenceTrack = useReferencePitchTrack(isReady, tracking, getScoringBuffer);
   const source = useMemo<PitchScoringSource>(
-    () => ({ isReady, duration, getReferenceBuffer: getScoringBuffer, subscribe }),
-    [duration, getScoringBuffer, isReady, subscribe],
+    () => ({
+      isReady,
+      tracking,
+      referenceTrack,
+      duration,
+      subscribe,
+    }),
+    [duration, isReady, referenceTrack, subscribe, tracking],
   );
   const configs = playerConfigs(sessionPlayers, selectedMicId);
   const latencySec = latencyCompensation(config);
@@ -311,6 +357,7 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
     ...settings,
     source,
     latencySec,
+    devices: micDevices,
   });
   const slotOne = usePlayerMic(playerInput(0));
   const slotTwo = usePlayerMic(playerInput(1));
@@ -321,10 +368,10 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
     .map((player) => namePlayer(player, micDevices));
   const primary = namedPlayers[0];
   const reactiveRef = useMicReactive([
-    { captureId: slotOne.id, enabled: slotOne.micReady },
-    { captureId: slotTwo.id, enabled: slotTwo.micReady },
-    { captureId: slotThree.id, enabled: slotThree.micReady },
-    { captureId: slotFour.id, enabled: slotFour.micReady },
+    reactiveInput(slotOne, theme),
+    reactiveInput(slotTwo, theme),
+    reactiveInput(slotThree, theme),
+    reactiveInput(slotFour, theme),
   ]);
 
   const shownErrors = useRef(new Set<string>());
@@ -350,25 +397,16 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
     if (multiplayer) {
       return;
     }
-    setMicUserEnabled((previous) => {
-      const next = !previous;
-      if (!next && micMonitorUserEnabled) {
-        setMicMonitorUserEnabled(false);
-        persistConfig({ mic_active: false, mic_monitoring: false });
-      } else {
-        persistConfig({ mic_active: next });
-      }
-      return next;
-    });
-  }, [micMonitorUserEnabled, multiplayer, persistConfig]);
+    const next = !micUserEnabled;
+    persistConfig({ mic_active: next, ...(!next ? { mic_monitoring: false } : {}) });
+  }, [micUserEnabled, multiplayer, persistConfig]);
 
   const selectMic = useCallback(
     (deviceId: string) => {
       if (multiplayer || !micDevices.some((device) => device.deviceId === deviceId)) {
         return;
       }
-      setSelectedMicId(deviceId);
-      persistConfig({ preferred_mic: deviceId });
+      persistConfig({ preferred_mic: deviceId, mic_active: true });
     },
     [micDevices, multiplayer, persistConfig],
   );
@@ -383,16 +421,15 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
   }, [micDevices, multiplayer, selectMic, selectedMicId]);
 
   const handleToggleMicMonitor = useCallback(() => {
-    setMicMonitorUserEnabled((previous) => {
-      const next = !previous;
-      persistConfig({ mic_monitoring: next });
-      if (!multiplayer && next && !micUserEnabled) {
-        setMicUserEnabled(true);
-        persistConfig({ mic_active: true });
-      }
-      return next;
+    if (!micMonitorAvailable) {
+      return;
+    }
+    const next = !micMonitorUserEnabled;
+    persistConfig({
+      mic_monitoring: next,
+      ...(!multiplayer && next ? { mic_active: true } : {}),
     });
-  }, [micUserEnabled, multiplayer, persistConfig]);
+  }, [micMonitorAvailable, micMonitorUserEnabled, multiplayer, persistConfig]);
 
   const stateValue = useMemo(
     () =>
@@ -403,8 +440,17 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
         primary,
         micUserEnabled,
         micMonitorUserEnabled,
+        micMonitorAvailable,
       }),
-    [micDevices, micMonitorUserEnabled, micUserEnabled, multiplayer, namedPlayers, primary],
+    [
+      micDevices,
+      micMonitorAvailable,
+      micMonitorUserEnabled,
+      micUserEnabled,
+      multiplayer,
+      namedPlayers,
+      primary,
+    ],
   );
   const actionsValue = useMemo<PlaybackMicActions>(
     () => ({ reactiveRef, handleToggleMic, handleCycleMic, handleToggleMicMonitor, selectMic }),

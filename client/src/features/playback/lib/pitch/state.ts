@@ -55,13 +55,56 @@ function snapToRefOctave(refSemi: number, userSemi: number): number {
   return userSemi - octaveOffset;
 }
 
+function partition(values: Float64Array, left: number, right: number) {
+  const pivot = values[Math.floor((left + right) / 2)];
+  let lower = left;
+  let upper = right;
+  while (lower <= upper) {
+    while (values[lower] < pivot) {
+      lower++;
+    }
+    while (values[upper] > pivot) {
+      upper--;
+    }
+    if (lower <= upper) {
+      const value = values[lower];
+      values[lower++] = values[upper];
+      values[upper--] = value;
+    }
+  }
+  return { lower, upper };
+}
+
+function selectMiddle(values: Float64Array, middle: number) {
+  let left = 0;
+  let right = values.length - 1;
+  while (left < right) {
+    const { lower, upper } = partition(values, left, right);
+    if (middle <= upper) {
+      right = upper;
+    } else if (middle >= lower) {
+      left = lower;
+    } else {
+      return;
+    }
+  }
+}
+
 function median(values: readonly number[]): number | null {
   if (values.length === 0) {
     return null;
   }
-  const sorted = values.toSorted((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  const selected = Float64Array.from(values);
+  const middle = Math.floor(selected.length / 2);
+  selectMiddle(selected, middle);
+  if (selected.length % 2 === 1) {
+    return selected[middle];
+  }
+  let lower = -Infinity;
+  for (let index = 0; index < middle; index++) {
+    lower = Math.max(lower, selected[index]);
+  }
+  return (lower + selected[middle]) / 2;
 }
 
 export class PitchStateBuffer {
@@ -216,11 +259,16 @@ export class PitchScoring {
 }
 
 export function analyzeReferencePitches(vocals: AudioBuffer): ReferencePitchTrack {
-  const sr = vocals.sampleRate;
-  const ch = vocals.numberOfChannels > 0 ? vocals.getChannelData(0) : null;
+  return analyzeReferenceSamples(
+    vocals.numberOfChannels > 0 ? vocals.getChannelData(0) : new Float32Array(),
+    vocals.sampleRate,
+  );
+}
+
+export function analyzeReferenceSamples(ch: Float32Array, sr: number): ReferencePitchTrack {
   const hop = PITCH_WINDOW_SAMPLES / 2;
   const intervalSec = hop / sr;
-  if (ch === null) {
+  if (ch.length === 0) {
     return { pitches: [], intervalSec, singableTime: 0, octaveAnchorSemitone: null };
   }
 

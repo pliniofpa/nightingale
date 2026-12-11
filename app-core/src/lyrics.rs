@@ -11,7 +11,7 @@ use crate::cache::CacheDir;
 use crate::library_db;
 use crate::lrc::{self, ParsedLrc};
 use crate::song::{Song, SongOrigin, TranscriptSource, read_transcript_meta};
-use crate::usdx::decode_text;
+use crate::usdx_format::decode_text;
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]

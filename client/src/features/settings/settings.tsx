@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 
 import { setFullScreen, isFullScreen as tauriIsFullScreen } from '@/bridge/fullScreen';
 import { openUrl } from '@/bridge/opener';
+import { AboutContent } from '@/features/about/about-content';
 import { clampPlaybackScale, DEFAULT_PLAYBACK_SCALE } from '@/features/playback/lib/display-scale';
 import { BackgroundSettings } from '@/features/settings/components/background-settings';
 import {
@@ -19,7 +20,7 @@ import {
   PLAYBACK_SCALE_MIN,
   PLAYBACK_SCALE_STEP,
   SEPARATORS,
-  SETTINGS_TABS,
+  type SETTINGS_TABS,
   VOCAL_THRESHOLD_MAX,
   getAnalysisNav,
   type SettingsTab,
@@ -122,10 +123,16 @@ const analysisSettings = (config: AppConfig | undefined) => {
   };
 };
 
-const isSettingsTab = (value: string): value is SettingsTab =>
-  SETTINGS_TABS.some((tab) => tab.value === value);
+const isSettingsTab = (value: string, tabs: typeof SETTINGS_TABS): value is SettingsTab =>
+  tabs.some((tab) => tab.value === value);
 
-export const SettingsPage = () => {
+export const SettingsPage = ({
+  tabs,
+  onBack,
+}: {
+  tabs: typeof SETTINGS_TABS;
+  onBack?: () => void;
+}) => {
   const navigate = useNavigate();
   const { data: config } = useConfig();
   const { mutate } = useConfigMutation();
@@ -162,7 +169,11 @@ export const SettingsPage = () => {
   const vocalThresholdPct = vocalThresholdPctInput ?? analysis.vocalThreshold;
 
   const close = (): void => {
-    void navigate('/');
+    if (onBack !== undefined) {
+      onBack();
+    } else {
+      void navigate('/');
+    }
   };
   const asrEngine = analysis.asrEngine;
   const isParakeet = asrEngine === 'parakeet';
@@ -240,6 +251,7 @@ export const SettingsPage = () => {
 
   const { footerSegment, getFocusClassName, syncFocusFromElement } = useSettingsNavigation({
     containerRef,
+    tabs,
     enabled: !backgroundDialogOpen,
     tab,
     isParakeet,
@@ -273,13 +285,13 @@ export const SettingsPage = () => {
         <Tabs
           value={tab}
           onValueChange={(value) => {
-            if (isSettingsTab(value)) {
+            if (isSettingsTab(value, tabs)) {
               setTab(value);
             }
           }}
         >
           <TabsList className="scrollbar-hide max-w-full overflow-x-auto overflow-y-hidden sm:w-fit">
-            {SETTINGS_TABS.map((settingsTab, slot) => (
+            {tabs.map((settingsTab, slot) => (
               <TabsTrigger
                 key={settingsTab.value}
                 value={settingsTab.value}
@@ -621,6 +633,21 @@ export const SettingsPage = () => {
 
           <TabsContent value="log" className="mt-4">
             <LogViewer />
+          </TabsContent>
+
+          <TabsContent
+            value="about"
+            className="mt-4 space-y-4 [&_button]:min-h-11 [&_button]:min-w-11"
+          >
+            <h2 className="text-2xl font-semibold">Nightingale</h2>
+            <AboutContent linkClassName={(slot) => getFocusClassName(1, slot)}>
+              <p className="break-words text-sm text-muted-foreground">
+                {t('android.about.adaptation', {
+                  name: 'Plinio Andrade',
+                  email: 'plinio@andradeengineering.com',
+                })}
+              </p>
+            </AboutContent>
           </TabsContent>
         </Tabs>
 

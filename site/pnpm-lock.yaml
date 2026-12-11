@@ -17,6 +17,9 @@ importers:
       astro:
         specifier: ^5.7.0
         version: 5.18.2(@types/node@24.13.2)(rollup@4.62.2)(typescript@5.9.3)
+      sharp:
+        specifier: 0.34.5
+        version: 0.34.5
     devDependencies:
       wrangler:
         specifier: ^4.122.0
@@ -4906,7 +4909,6 @@ snapshots:
       '@img/sharp-win32-arm64': 0.34.5
       '@img/sharp-win32-ia32': 0.34.5
       '@img/sharp-win32-x64': 0.34.5
-    optional: true
 
   sharp@0.35.2:
     dependencies:

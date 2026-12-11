@@ -158,6 +158,7 @@ export function CustomBackground({ background, isPlaying, reactiveRef }: CustomB
 
   useEffect(() => {
     const controller = new AbortController();
+    let ownedUrl: string | undefined;
 
     const load = async () => {
       if (background.background_type === 'shader') {
@@ -172,8 +173,13 @@ export function CustomBackground({ background, isPlaying, reactiveRef }: CustomB
         return;
       }
       const url = await resolveCustomBackgroundUrl(background);
+      if (url.startsWith('blob:')) {
+        ownedUrl = url;
+      }
       if (!controller.signal.aborted) {
         setAssetUrl(url);
+      } else if (ownedUrl !== undefined) {
+        URL.revokeObjectURL(ownedUrl);
       }
     };
 
@@ -185,7 +191,12 @@ export function CustomBackground({ background, isPlaying, reactiveRef }: CustomB
       }
     });
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      if (ownedUrl !== undefined) {
+        URL.revokeObjectURL(ownedUrl);
+      }
+    };
   }, [background, failed]);
 
   return (

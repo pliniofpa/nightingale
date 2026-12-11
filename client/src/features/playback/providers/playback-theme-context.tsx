@@ -18,6 +18,7 @@ import {
   initialThemeKey,
   nextThemeKey,
   selectionForTheme,
+  selectionKey,
   themeKey,
   type PlaybackTheme,
 } from '@/features/playback/components/theme';
@@ -30,6 +31,8 @@ import {
 } from '@/features/playback/lib/video-flavor';
 import type { AppConfig } from '@/types/AppConfig';
 import type { Song } from '@/types/Song';
+
+import { usePlaybackMedia } from './playback-media-context';
 
 export type PlaybackThemeState = {
   theme: PlaybackTheme;
@@ -67,11 +70,28 @@ function resolveSourceVideoPath(
   return playableVideo?.fileHash === song.file_hash ? playableVideo.path : song.path;
 }
 
+function configuredThemeKey(
+  prepared: boolean,
+  selection: AppConfig['last_background'] | undefined,
+  fallback: string,
+): string {
+  if (!prepared || selection === null || selection === undefined) {
+    return fallback;
+  }
+  return selectionKey(selection);
+}
+
 export function PlaybackThemeProvider({ song, config, children }: PlaybackThemeProviderProps) {
   const fileHash = song.file_hash;
+  const media = usePlaybackMedia();
   const themes = useMemo(
-    () => createPlaybackThemes(config?.custom_backgrounds ?? [], song.is_video),
-    [config?.custom_backgrounds, song.is_video],
+    () =>
+      createPlaybackThemes(config?.custom_backgrounds ?? [], song.is_video).filter((theme) =>
+        media?.backgroundSelection === false
+          ? theme.kind === 'disabled'
+          : media === null || theme.kind !== 'pixabay',
+      ),
+    [config?.custom_backgrounds, song.is_video, media],
   );
   const [currentThemeKey, setCurrentThemeKey] = useState(() =>
     initialThemeKey({
@@ -86,7 +106,7 @@ export function PlaybackThemeProvider({ song, config, children }: PlaybackThemeP
   const persistConfig = usePlaybackConfigPersist(config);
 
   useEffect(() => {
-    if (!song.is_video) {
+    if (!song.is_video || media !== null) {
       return undefined;
     }
 
@@ -103,10 +123,12 @@ export function PlaybackThemeProvider({ song, config, children }: PlaybackThemeP
     return () => {
       cancelled = true;
     };
-  }, [fileHash, song.is_video]);
+  }, [fileHash, song.is_video, media]);
 
-  const theme = themes.find((candidate) => themeKey(candidate) === currentThemeKey) ?? themes[0];
-  const sourceVideoPath = resolveSourceVideoPath(song, playableVideo);
+  const selectedKey = configuredThemeKey(media !== null, config?.last_background, currentThemeKey);
+  const theme = themes.find((candidate) => themeKey(candidate) === selectedKey) ?? themes[0];
+  const sourceVideoPath =
+    media !== null ? media.videoUrl : resolveSourceVideoPath(song, playableVideo);
 
   const selectTheme = useCallback(
     (key: string) => {

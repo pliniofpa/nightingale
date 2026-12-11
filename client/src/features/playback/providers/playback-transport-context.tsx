@@ -20,7 +20,7 @@ import {
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 
-import { ensureMp3Stems, onStemsReady } from '@/bridge/playback';
+import { ensureMp3Stems, onStemsReady, playbackAdapter } from '@/bridge/playback';
 import { isSessionPlayback } from '@/bridge/playback-session';
 import { setWakeLockDesired } from '@/bridge/wake-lock';
 import { closePlaybackWindow } from '@/bridge/window';
@@ -30,6 +30,8 @@ import {
   useAudioPlayer,
 } from '@/features/playback/hooks/use-audio-player';
 import { t } from '@/i18n';
+
+import { usePlaybackMedia } from './playback-media-context';
 
 export type PlaybackTransportState = {
   isReady: boolean;
@@ -77,6 +79,7 @@ export function PlaybackTransportProvider({
   children,
 }: PlaybackTransportProviderProps) {
   const navigate = useNavigate();
+  const media = usePlaybackMedia();
   // Snapshot the initial guide volume so changing config later doesn't
   // re-instantiate the audio engine via useAudioPlayer's effect deps.
   const [initialGuideVolumeSnapshot] = useState(initialGuideVolume);
@@ -86,6 +89,9 @@ export function PlaybackTransportProvider({
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
+    if (media !== null) {
+      return undefined;
+    }
     let unlisten: (() => void) | null = null;
     let cancelled = false;
 
@@ -122,12 +128,13 @@ export function PlaybackTransportProvider({
       cancelled = true;
       unlisten?.();
     };
-  }, [fileHash, navigate]);
+  }, [fileHash, navigate, media]);
 
   const audio = useAudioPlayer(
     fileHash,
     { guide: initialGuideVolumeSnapshot, master: initialMasterVolumeSnapshot },
-    stemsReady,
+    media !== null || stemsReady,
+    { adapter: media?.adapter ?? playbackAdapter, output: media?.audioOutput },
   );
 
   useEffect(() => {
@@ -154,12 +161,16 @@ export function PlaybackTransportProvider({
 
   const handleExit = useCallback(() => {
     audio.cleanup();
+    if (media !== null) {
+      media.onExit();
+      return;
+    }
     if (isSessionPlayback()) {
       void closePlaybackWindow();
       return;
     }
     void navigate('/', { replace: true });
-  }, [audio, navigate]);
+  }, [audio, navigate, media]);
 
   const stateValue = useMemo<PlaybackTransportState>(
     () => ({

@@ -59,6 +59,7 @@ type MultiplayerSetupDialogProps = {
   submitLabel?: string;
   /** Phone lineup: the host owns the microphones, so only singers are chosen. */
   remote?: boolean;
+  profiles?: ProfileStore;
 };
 
 const playerNumber = (id: string): number => Number(id.slice('player-'.length));
@@ -568,8 +569,11 @@ export function MultiplayerSetupDialog({
   queuePlayback,
   submitLabel,
   remote = false,
+  profiles,
 }: MultiplayerSetupDialogProps) {
-  const { data: profileStore, isLoading: profilesLoading } = useProfiles();
+  const profileQuery = useProfiles(profiles === undefined);
+  const profileStore = profiles ?? profileQuery.data;
+  const profilesLoading = profiles === undefined && profileQuery.isLoading;
   const { data: config, isLoading: configLoading } = useConfig(!remote);
   const { mutate: saveConfig } = useConfigMutation(!remote);
   const combineChannels = combineMultiplayerChannels(config);

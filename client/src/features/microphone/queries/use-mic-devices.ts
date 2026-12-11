@@ -65,11 +65,13 @@ export function useMicDevicesQuery(
     const refresh = () => {
       void queryClient.invalidateQueries({ queryKey: MIC_DEVICES });
     };
+    const stop = adapter.watchDevices?.(refresh);
     mediaDevices.addEventListener('devicechange', refresh);
     return () => {
+      stop?.();
       mediaDevices.removeEventListener('devicechange', refresh);
     };
-  }, [enabled, queryClient]);
+  }, [adapter, enabled, queryClient]);
 
   const query = useQuery({
     queryKey: [...MIC_DEVICES, combineChannels],

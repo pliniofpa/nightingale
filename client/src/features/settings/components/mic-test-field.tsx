@@ -142,7 +142,15 @@ export function MicTestField({
           void finishRecording();
         }
       });
-      await microphoneAdapter.startCapture(CAPTURE_ID, selectedMicId, { emit_audio: false });
+      await microphoneAdapter.startCapture(
+        CAPTURE_ID,
+        selectedMicId,
+        { emit_audio: false },
+        (error) => {
+          void finishRecording();
+          toast.error(t('settings.micTestField.microphoneTestFailed', { value1: error.message }));
+        },
+      );
       onCaptureStarted?.();
 
       timerRef.current = window.setTimeout(() => void finishRecording(), MAX_RECORDING_MS);

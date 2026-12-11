@@ -146,6 +146,7 @@ pub struct NgeEntryRegion {
     pub length: u64,
 }
 
+#[cfg(feature = "full")]
 pub fn resolve_entry_region(
     file_hash: &str,
     entry_name: &str,

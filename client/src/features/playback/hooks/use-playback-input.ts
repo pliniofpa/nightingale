@@ -46,7 +46,7 @@ function handleGuideKey(key: string, actions: KeyboardActions): boolean {
 
   if (actions.guideAvailable) {
     actions.setGuideVolume(next);
-    actions.persistConfig({ guide_volume: next, master_volume: actions.masterVolume });
+    actions.persistConfig({ guide_volume: next });
   }
   return true;
 }
@@ -58,7 +58,7 @@ function handleMasterKey(key: string, actions: KeyboardActions): boolean {
 
   const next = Math.max(0, Math.min(1, actions.masterVolume + (key === ']' ? 0.1 : -0.1)));
   actions.setMasterVolume(next);
-  actions.persistConfig({ master_volume: next, guide_volume: actions.guideVolume });
+  actions.persistConfig({ master_volume: next });
   return true;
 }
 

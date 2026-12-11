@@ -1,0 +1,11 @@
+{
+  "name": "nightingale-player-native",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:android": "pnpm --dir .. build:android",
+    "dev:android": "pnpm --dir .. dev:android",
+    "tauri": "tauri"
+  },
+  "packageManager": "pnpm@11.2.2"
+}

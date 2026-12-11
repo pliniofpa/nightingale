@@ -5,6 +5,7 @@ packages:
 # `ignoredBuiltDependencies` lists are gone; everything goes through this
 # single map (true = run the script, false = silently skip).
 allowBuilds:
+  core-js: false
   esbuild: true
   msw: false
   tldjs: true

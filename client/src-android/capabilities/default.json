@@ -1,0 +1,22 @@
+{
+  "identifier": "player",
+  "description": "Local prepared-song player",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://github.com/rzru/nightingale"
+        },
+        {
+          "url": "https://github.com/rzru/nightingale/*"
+        },
+        {
+          "url": "https://discord.gg/68Vgng9vYp"
+        }
+      ]
+    }
+  ]
+}

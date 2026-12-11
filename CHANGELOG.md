@@ -11,6 +11,20 @@ GitHub Release body. If a section is missing the release is still created
 with a fallback body, but ideally every tagged version has its own entry
 below.
 
+## [Unreleased]
+
+### Features
+
+- Added an Android player for importing and playing prepared `.nge` and UltraStar songs offline, with the original playback HUD and controls, master and guide volume, microphone settings and pitch feedback, guest multiplayer with separate scores for distinct microphone inputs or exposed audio channels, and synchronized lyrics. Android playback keeps a plain black background, with theme controls removed for smoother performance. Shell S1 software microphone monitoring and its gain controls are hidden because the receiver already supplies hardware feedback. Browse imported songs by artist, album, genre, and folder, search across song metadata, clear library and queue searches with one touch while keeping browse filters, sort by multiple columns, and import whole folders. Scan the playback screen’s QR code to use a lightweight phone remote on the same Wi-Fi network, with playback controls, library search, and queue management. The About settings tab preserves the original Nightingale credits and adds Plinio Andrade’s Ikarao Shell S1 adaptation credit. Set up players matches the surrounding library buttons. Multi-channel inputs can be combined or assigned separately to singers. The import panel starts collapsed behind Import Songs. Hold Play for one second to play or queue a song next or at the back; the searchable queue supports touch reordering and automatically continues to the next song. Playback and navigation buttons stay clear of Android’s system bars, pause and song-removal actions keep their labels readable. A bottom-left fullscreen button hides Android system bars and, on the Shell S1, companion controls until you leave fullscreen. The Android launcher uses Nightingale’s original bird icon. A 32-bit ARM build and older WebView support make the player usable on the Ikarao Shell S1.
+
+### Improvements
+
+- Playback uses less CPU with microphones off, shares pitch preparation between singers, and stops background drawing when paused. Idle navigation no longer polls for disconnected gamepads. Choose the Disabled theme for a plain black background with no shader or video running. Android playback uses the device media pipeline for clearer sound on the Shell S1 and needs less memory for decoded audio. Microphone pitch processing runs outside the interface and drops stale input instead of building up a delayed pitch trace. On the Shell S1, the companion app can report which wireless microphones are connected. Supported browsers read microphone samples directly from the input track for steadier capture, and playback controls use less CPU while the microphone is enabled. Playback settings, including volume and the selected microphone, now survive song changes and restarts without overwriting one another, even when Android changes the receiver’s input identifier. Microphone latency compensation now supports up to 800 ms for slower inputs. Microphone sliders keep their grip during dragging and use larger touch targets, with 5% monitor-gain steps and 25 ms latency steps.
+
+### Fixes
+
+- Leaving a song no longer triggers an audio cleanup error.
+
 ## [1.5.0] - 2026-12-08
 
 ### Features

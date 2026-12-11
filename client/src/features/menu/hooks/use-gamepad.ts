@@ -182,20 +182,47 @@ export function useGamepad(onSnapshot: (snap: GamepadSnapshot) => void) {
   }, []);
 
   useEffect(() => {
-    let rafId: number;
+    let rafId: number | undefined;
+
+    const stop = () => {
+      if (rafId !== undefined) {
+        cancelAnimationFrame(rafId);
+        rafId = undefined;
+      }
+      lastTime.current = 0;
+      prevButtons.current.clear();
+      stickRepeat.current = { ...INITIAL_REPEAT };
+      dpadRepeat.current = { ...INITIAL_REPEAT };
+    };
 
     const loop = (time: number) => {
       const snap = poll(time);
-      const hasAction = Object.values(snap).some(Boolean);
-
-      if (hasAction) {
+      if (Object.values(snap).some(Boolean)) {
         callbackRef.current(snap);
       }
-
       rafId = requestAnimationFrame(loop);
     };
 
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
+    const sync = () => {
+      const connected = Array.from(navigator.getGamepads()).some(
+        (gamepad) => gamepad?.connected === true,
+      );
+      if (document.hidden || !connected) {
+        stop();
+      } else if (rafId === undefined) {
+        rafId = requestAnimationFrame(loop);
+      }
+    };
+
+    window.addEventListener('gamepadconnected', sync);
+    window.addEventListener('gamepaddisconnected', sync);
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => {
+      stop();
+      window.removeEventListener('gamepadconnected', sync);
+      window.removeEventListener('gamepaddisconnected', sync);
+      document.removeEventListener('visibilitychange', sync);
+    };
   }, [callbackRef, poll]);
 }
