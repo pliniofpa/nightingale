@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Karaoke from any song in your music library, powered by neural networks.
+  Offline karaoke on Android, adapted for the Ikarao Shell S1.
 </p>
 
 <p align="center">
@@ -16,14 +16,61 @@
 </p>
 
 <p align="center">
-  <a href="https://nightingale.cafe/">Website</a> ·
-  <a href="https://github.com/rzru/nightingale/releases/latest">Downloads</a> ·
-  <a href="https://nightingale.cafe/docs/">Documentation</a> ·
+  <a href="ANDROID.md">Android guide</a> ·
+  <a href="https://www.ikarao.com/products/karaoke-machine-shell-s1">Ikarao Shell S1</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://nightingale.cafe/">Upstream website</a> ·
   <a href="https://discord.gg/68Vgng9vYp">Discord</a>
 </p>
 
 ---
+
+## Nightingale Player for the Ikarao Shell S1
+
+The `ikarao_shell_s1` branch adapts Nightingale for the [Ikarao Shell S1](https://www.ikarao.com/products/karaoke-machine-shell-s1), a portable karaoke system with a 10.1-inch touchscreen and two wireless microphones. Prepare songs on a desktop, transfer them to the S1, and sing offline using its screen and speakers. This community adaptation is by Plinio Andrade (<plinio@andradeengineering.com>).
+
+<p align="center">
+  <a href="https://www.ikarao.com/products/karaoke-machine-shell-s1"><img src="https://www.ikarao.com/cdn/shop/files/Ikarao_Shell_S1_Karaoke_Machine_-_10.1_Tablet_with_Wireless_Microphones.jpg?v=1743067272&amp;width=720" alt="Ikarao Shell S1 with its touchscreen raised and both microphones docked" width="360"></a>
+  <br>
+  <a href="https://www.ikarao.com/products/karaoke-machine-shell-s1">Official Ikarao Shell S1 product page and photo</a>
+</p>
+
+### What the Android player adds
+
+- **Local song library.** Import Nightingale `.nge` exports or UltraStar song files. **Import Songs** opens a panel for file or recursive folder imports. Browse by artist, album, genre, or folder, search song metadata, and sort by multiple columns. Clearing the search preserves the selected browse filter.
+- **Touch playback controls.** Follow synchronized lyrics and the microphone pitch graph, seek by time or lyric line, and adjust master volume. Songs with a separate guide track also have a guide-vocal slider. Playback preferences persist between songs and app restarts. The bottom-left fullscreen toggle hides Android's system bars and also hides S1 companion overlays when the compatible companion interface is available.
+- **Queue and phone remote.** Hold **Play** for a second to play now, queue next, or queue at the back. Search and drag to reorder the queue. Playback advances automatically through queued songs. Scan the QR code in the lower-right corner during playback, or open **Phone remote** in the library, to browse, queue, and control playback from a browser on the same Wi-Fi network. The phone sends commands while the S1 handles audio and lyrics.
+- **Microphone and scoring.** Keep the receiver selection when available and adjust latency compensation up to 800 ms in 25 ms steps. A compatible S1 companion app supplies wireless connection status so the receiver choice can follow handset availability. Guest singers can receive separate scores when Android exposes distinct inputs or channels.
+
+### Shell S1 hardware and trade-offs
+
+The tested S1 runs Android 13 with a quad-core Rockchip RK3326, about 2 GB of RAM, and Android System WebView 109. Its firmware exposes a 32-bit ARM ABI, so the S1 needs the `armeabi-v7a` APK. The Android frontend is built to work with that older WebView.
+
+| Constraint | What this branch does | Trade-off |
+| --- | --- | --- |
+| Limited CPU and graphics headroom | Uses a plain black playback background and stops unnecessary drawing while paused. | Shaders, animated themes, and song video are disabled in Android playback, including theme controls on the phone. |
+| Audio quality and memory pressure | Plays the original encoded tracks through Android's media pipeline, uses the instrumental playback clock for lyric highlighting, and keeps one decoded reference track for pitch feedback. | Media must already use a codec supported on the S1. Long or high-resolution tracks can still exhaust available memory. |
+| Desktop song preparation is resource intensive | Imports prepared `.nge` and UltraStar songs and plays local copies offline. | Vocal separation, transcription, lyric alignment, audio conversion, and key/tempo generation happen outside the Android player. |
+| Live pitch capture can slow the interface | Moves pitch detection off the UI thread, shares pitch preparation between singers, skips it when no microphone needs it, and drops stale input instead of building a backlog. | Latency compensation adjusts scoring alignment. The capture route can still introduce a delay. |
+| The S1 receiver already feeds microphones to the speakers | Hides software monitoring and monitor gain in the app and phone remote. | The tested S1 exposes one wireless capture channel even with both handsets connected. Independent duet scores require separate inputs or channels that Android actually exposes. |
+| Remote controls share the device's resources | Serves a small phone page and sends playback snapshots at most once per second while connected. | The S1 app must remain open. The remote needs the same local network, while imported songs can play offline. |
+
+In a short comparison on the physical S1 with the microphone off and the same song, CPU use across Nightingale and its WebView went from about 27% to 6% of one core at idle and from 180% to 117% during playback. The earlier build used Plasma and the optimized build used a plain black background. These 15-second samples describe those two builds and test conditions.
+
+### Build for the S1
+
+Clone this fork's `ikarao_shell_s1` branch. With the Android build prerequisites installed, run from the repository root:
+
+```bash
+cd client
+pnpm install --frozen-lockfile
+pnpm android:init
+pnpm android:build:armv7
+```
+
+See the [Android guide](ANDROID.md) for the SDK setup, APK signing, compatible media, and S1 companion requirements. The upstream downloads below are for desktop and self-hosted Nightingale.
+
+## Upstream Nightingale
 
 Nightingale turns music you already have into karaoke. It can separate lead vocals, find or produce word-timed lyrics, and play tracks with synchronized highlighting, pitch scoring, key and tempo controls, multiplayer, and dynamic backgrounds. Use the native desktop app on Linux, macOS, or Windows, or run the same experience as a self-hosted web app.
 
@@ -88,6 +135,9 @@ The analyzer runs as a persistent local process over token-authenticated loopbac
 | `app-core/` | Shared application behavior, source adapters, persistence, media serving, analyzer orchestration, and analyzer scripts |
 | `app-api/` | Shared command contract, dispatch, state, events, and error classification |
 | `client/src/` | React interface, feature modules, typed runtime bridge, playback, and microphone processing |
+| `client/src/android/` | Android library, import, queue, and playback screens |
+| `client/src-android/` | Android Tauri adapter and native S1 integration |
+| `client/src/android-remote/` | Lightweight phone remote for Android |
 | `client/src-tauri/` | Tauri desktop adapter and native capabilities |
 | `client/src-server/` | Axum HTTP/WebSocket adapter and embedded web bundle |
 | `site/` | Astro website and mdBook user guide |
